@@ -9,18 +9,18 @@
    1. SINGLE FLAGSHIP THEME: OBSIDIAN INDIGO × LUMINOUS EMERALD & CYAN GLASS
    ========================================================================== */
 :root {
-  --bg: #060714;
-  --bg-deep: #04050e;
-  --glass: rgba(17, 19, 46, 0.68);
-  --glass-strong: rgba(15, 18, 44, 0.94);
-  --glass-soft: rgba(255, 255, 255, 0.045);
-  --ink: #f4f7ff;
-  --muted: #a4b1d6;
-  --border: rgba(142, 162, 255, 0.16);
-  --border-glow: rgba(56, 232, 255, 0.42);
-  --cyan: #38e8ff;
-  --emerald: #00e599;
-  --indigo: #6e56cf;
+  --bg: #030914;
+  --bg-deep: #02060d;
+  --glass: rgba(6, 20, 38, 0.72);
+  --glass-strong: rgba(5, 16, 32, 0.94);
+  --glass-soft: rgba(0, 229, 255, 0.045);
+  --ink: #f0f9ff;
+  --muted: #93b7d4;
+  --border: rgba(0, 229, 255, 0.18);
+  --border-glow: rgba(0, 229, 255, 0.48);
+  --cyan: #22e6ff;
+  --emerald: #00e5c3;
+  --indigo: #0ea5e9;
   --amber: #ffb84d;
   --rose: #ff6482;
   --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
@@ -49,10 +49,10 @@ html, body {
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 65% 55% at 15% 18%, rgba(110, 86, 207, 0.24), transparent 65%),
-    radial-gradient(ellipse 60% 50% at 86% 80%, rgba(0, 229, 153, 0.14), transparent 65%),
-    radial-gradient(ellipse 55% 45% at 75% 20%, rgba(56, 232, 255, 0.15), transparent 60%),
-    linear-gradient(160deg, #050611 0%, #0b0d24 55%, #070919 100%);
+    radial-gradient(ellipse 60% 55% at 76% 52%, rgba(0, 229, 255, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 50% at 18% 22%, rgba(14, 165, 233, 0.12), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 82% 85%, rgba(0, 180, 216, 0.10), transparent 65%),
+    linear-gradient(155deg, #02060e 0%, #051326 52%, #030a16 100%);
 }
 #bgCanvas {
   position: fixed;
@@ -61,7 +61,7 @@ html, body {
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.65;
+  opacity: 0.85;
 }
 
 /* ==========================================================================
@@ -282,9 +282,9 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
 /* Hero Surface — Soft Organic Aurora Glass */
 .hero-box {
   background:
-    radial-gradient(ellipse 65% 75% at 15% 20%, rgba(110, 86, 207, 0.32), transparent 65%),
-    radial-gradient(ellipse 60% 70% at 88% 75%, rgba(56, 232, 255, 0.16), transparent 65%),
-    rgba(16, 18, 44, 0.72);
+    radial-gradient(ellipse 65% 75% at 15% 20%, rgba(14, 165, 233, 0.22), transparent 65%),
+    radial-gradient(ellipse 60% 70% at 88% 75%, rgba(34, 230, 255, 0.16), transparent 65%),
+    rgba(5, 17, 34, 0.78);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   border: 1px solid rgba(155, 175, 255, 0.18);
@@ -365,7 +365,7 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
 .grid-asym { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(14px, 1.9vw, 20px); align-items: stretch; }
 
 .card {
-  background: linear-gradient(155deg, rgba(24, 27, 64, 0.72) 0%, rgba(13, 15, 38, 0.78) 100%);
+  background: linear-gradient(155deg, rgba(8, 26, 48, 0.74) 0%, rgba(4, 14, 28, 0.82) 100%);
   backdrop-filter: blur(18px) saturate(135%);
   -webkit-backdrop-filter: blur(18px) saturate(135%);
   border: 1px solid rgba(155, 175, 255, 0.14);
@@ -446,7 +446,7 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
    5. 3D EXPLODED SILICON CHIP VIEWER ("TÁCH LỚP LÊN XUỐNG")
    ========================================================================== */
 .chip3d-shell {
-  background: radial-gradient(ellipse at 50% 45%, rgba(22, 30, 72, 0.85) 0%, rgba(7, 9, 24, 0.92) 85%);
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 32, 58, 0.86) 0%, rgba(3, 10, 22, 0.94) 85%);
   border: 1px solid rgba(56, 232, 255, 0.24);
   border-radius: 22px;
   padding: 13px;
@@ -1188,6 +1188,59 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
   box-shadow: 0 0 8px var(--amber);
 }
 
+
+/* ==========================================================================
+   10. VIVID ANIMATED SVG ILLUSTRATIONS & PROJECTOR MODE
+   ========================================================================== */
+.viz-strip {
+  margin-top: 10px;
+  border-radius: 14px;
+  background: rgba(6, 9, 26, 0.72);
+  border: 1px solid rgba(56, 232, 255, 0.18);
+  padding: 8px 10px;
+  overflow: hidden;
+}
+.viz-strip svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+@keyframes dashFlow {
+  to { stroke-dashoffset: -28; }
+}
+@keyframes pulseNode {
+  0%, 100% { opacity: 0.45; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+@keyframes shrinkDie {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(0.874); }
+}
+.svg-flow {
+  stroke-dasharray: 6 8;
+  animation: dashFlow 1.6s linear infinite;
+}
+.svg-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pulseNode 2.2s ease-in-out infinite;
+}
+.svg-shrink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: shrinkDie 3.4s ease-in-out infinite;
+}
+.quick-spk-btn.projector-btn {
+  background: linear-gradient(135deg, rgba(110, 86, 207, 0.28), rgba(56, 232, 255, 0.18));
+  border-color: rgba(56, 232, 255, 0.48);
+  color: var(--cyan);
+}
+.quick-spk-btn.projector-btn.selected {
+  background: linear-gradient(135deg, var(--indigo), var(--cyan));
+  color: #040712;
+  border-color: var(--cyan);
+}
+
 </style>
 </head>
 <body class="stage-cursor-active">
@@ -1222,6 +1275,7 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Quang')">🎙️ Quang</button>
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Trí Tín')">🎨 Trí Tín</button>
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Tiến Thành')">🎨 Tiến Thành</button>
+      <button type="button" class="quick-spk-btn projector-btn" id="projectorQuickBtn" onclick="pickProjectorMode()">🖥️ Máy trình chiếu</button>
     </div>
     <form class="name-input-row" onsubmit="confirmPresenterName(event)">
       <input type="text" id="presenterNameInput" placeholder="Nhập tên bạn (VD: V. Hùng)..." maxlength="24" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPresenterName(event);}">
@@ -1522,6 +1576,15 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
         <h3>⚡ Hướng 1: Speed Optimization (<code>project_dtmf_speed</code>)</h3>
         <p><strong>Mục tiêu:</strong> Giữ vùng diện tích hợp lý (~68% utilization để chừa không gian chèn buffer &amp; upsize gate), ép chu kỳ xung nhịp <code>vclk1_period</code> xuống thấp nhất có thể mà vẫn sạch Setup/Hold &amp; DRC.</p>
         <p><strong>Kỷ lục đạt được:</strong> Từ <strong>5.50 ns → 3.40 ns</strong> (tăng <strong>+61.8%</strong> tần số lên <strong>294.1 MHz</strong>).</p>
+        
+        <div class="viz-strip" aria-hidden="true">
+          <svg viewBox="0 0 360 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <text x="6" y="14" fill="#94a3b8" font-family="monospace" font-size="9">BASE 5.50ns</text>
+            <path d="M78 20 H102 V8 H138 V20 H174 V8 H210 V20 H246 V8 H282 V20 H348" stroke="#64748b" stroke-width="1.6" stroke-linecap="round"/>
+            <text x="6" y="46" fill="#00e599" font-family="monospace" font-size="9" font-weight="700">SPEED 3.40ns</text>
+            <path class="svg-flow" d="M78 52 H96 V36 H118 V52 H140 V36 H162 V52 H184 V36 H206 V52 H228 V36 H250 V52 H272 V36 H294 V52 H316 V36 H348" stroke="#00e599" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
         <span class="badge badge-green">Trình bày tiếp theo: Nguyễn Việt Hùng (Phần II)</span>
       </div>
 
@@ -1529,6 +1592,19 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
         <h3>📐 Hướng 2: Area / Density Optimization (<code>project_dtmf_density</code>)</h3>
         <p><strong>Mục tiêu:</strong> Thu hẹp tối đa kích thước Die/Core, tăng mật độ xếp cell (Core Utilization) mà không gây tắc nghẽn định tuyến (Routing Congestion) hay vi phạm luật khoảng cách kim loại (Metal Spacing DRC).</p>
         <p><strong>Kỷ lục đạt được:</strong> Từ <strong>842 × 842 µm → 736 × 736 µm</strong> (giảm <strong>23.6%</strong> diện tích chip).</p>
+        
+        <div class="viz-strip" aria-hidden="true">
+          <svg viewBox="0 0 360 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="24" y="6" width="52" height="52" rx="6" fill="rgba(148,163,184,0.12)" stroke="#94a3b8" stroke-dasharray="4 3"/>
+            <text x="50" y="35" text-anchor="middle" fill="#cbd5e1" font-family="monospace" font-size="9">842µm</text>
+            <path class="svg-flow" d="M92 32 H152" stroke="#ffb84d" stroke-width="2.2" marker-end="url(#arrAmber)"/>
+            <defs><marker id="arrAmber" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="#ffb84d"/></marker></defs>
+            <rect class="svg-shrink" x="168" y="10" width="44" height="44" rx="6" fill="rgba(255,184,77,0.18)" stroke="#ffb84d" stroke-width="1.8"/>
+            <text x="190" y="35" text-anchor="middle" fill="#ffb84d" font-family="monospace" font-size="9" font-weight="800">736µm</text>
+            <text x="232" y="28" fill="#00e599" font-family="monospace" font-size="11" font-weight="800">-23.6% DIE AREA</text>
+            <text x="232" y="44" fill="#a4b1d6" font-family="monospace" font-size="9">Core Util: 62.4% → 81.4%</text>
+          </svg>
+        </div>
         <span class="badge badge-amber">Trình bày tiếp theo: Nguyễn Cao Kỳ (Phần III)</span>
       </div>
     </div>
@@ -1601,6 +1677,20 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
           <span>5. Signoff ECO</span>
           <div class="bar-track"><div class="bar-fill best" style="width:100%"></div></div>
           <span style="font-family:var(--font-mono); color:var(--emerald)">+0.012 ns ✓</span>
+        </div>
+        <div class="viz-strip" style="margin-top:12px;" aria-hidden="true">
+          <svg viewBox="0 0 420 78" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="10" y="18" width="54" height="36" rx="8" fill="rgba(56,232,255,0.14)" stroke="#38e8ff" stroke-width="1.5"/>
+            <text x="37" y="40" text-anchor="middle" fill="#38e8ff" font-family="monospace" font-size="10" font-weight="800">FF_1</text>
+            <path class="svg-flow" d="M64 36 H134" stroke="#00e599" stroke-width="2.2"/>
+            <rect x="134" y="14" width="118" height="44" rx="10" fill="rgba(110,86,207,0.22)" stroke="#818cf8" stroke-width="1.5"/>
+            <text x="193" y="33" text-anchor="middle" fill="#eef4ff" font-family="monospace" font-size="9.5" font-weight="700">DTMF DSP LOGIC</text>
+            <text x="193" y="47" text-anchor="middle" fill="#00e599" font-family="monospace" font-size="8.5">Weight 5 · X4/X8</text>
+            <path class="svg-flow" d="M252 36 H322" stroke="#00e599" stroke-width="2.2"/>
+            <rect x="322" y="18" width="54" height="36" rx="8" fill="rgba(0,229,153,0.14)" stroke="#00e599" stroke-width="1.5"/>
+            <text x="349" y="40" text-anchor="middle" fill="#00e599" font-family="monospace" font-size="10" font-weight="800">FF_2</text>
+            <text x="210" y="72" text-anchor="middle" fill="#38e8ff" font-family="monospace" font-size="9">⚡ Useful Skew (+0.18ns Margin) → Signoff WNS +0.012ns</text>
+          </svg>
         </div>
       </div>
     </div>
@@ -1847,6 +1937,20 @@ route_eco -fix_drc</div>
           <span style="font-family:var(--font-mono); color:var(--amber); font-weight:800;">736×736 (-23.6%)</span>
         </div>
         <p style="margin-top:8px; font-size:12.5px;">⚠️ Khi thử ép xuống <code>720 × 720 µm</code> (Util &gt; 85%), lỗi tắc nghẽn cục bộ tăng vọt làm phát sinh &gt; 180 lỗi DRC không thể vá sạch bằng ECO → <strong>736 × 736 µm</strong> là điểm tối ưu vật lý tốt nhất.</p>
+        <div class="viz-strip" style="margin-top:10px;" aria-hidden="true">
+          <svg viewBox="0 0 420 84" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="14" y="6" width="72" height="72" rx="8" fill="rgba(16,20,48,0.85)" stroke="#ffb84d" stroke-width="1.8"/>
+            <rect x="20" y="12" width="18" height="22" rx="3" fill="rgba(167,139,250,0.55)" stroke="#ddd6fe"/>
+            <rect x="62" y="12" width="18" height="22" rx="3" fill="rgba(167,139,250,0.55)" stroke="#ddd6fe"/>
+            <rect x="20" y="50" width="18" height="22" rx="3" fill="rgba(167,139,250,0.55)" stroke="#ddd6fe"/>
+            <rect x="62" y="50" width="18" height="22" rx="3" fill="rgba(167,139,250,0.55)" stroke="#ddd6fe"/>
+            <rect class="svg-pulse" x="40" y="18" width="20" height="48" rx="4" fill="rgba(56,232,255,0.22)" stroke="#38e8ff" stroke-dasharray="3 2"/>
+            <text x="104" y="24" fill="#ffb84d" font-family="monospace" font-size="10.5" font-weight="800">FLOORPLAN "TÂM MỞ – BIÊN KHÉP"</text>
+            <text x="104" y="42" fill="#cbd5e1" font-family="monospace" font-size="9.5">• 4 Hard Macros áp sát 4 góc (Halo 8µm)</text>
+            <text x="104" y="58" fill="#38e8ff" font-family="monospace" font-size="9.5">• Partial Blockage 65% tại hành lang trung tâm</text>
+            <text x="104" y="74" fill="#00e599" font-family="monospace" font-size="9.5">• 0 DRC · Congestion &lt; 0.2%</text>
+          </svg>
+        </div>
       </div>
     </div>
   </section>
@@ -2182,6 +2286,7 @@ route_eco -fix_drc</div>
   </div>
   <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
     <button class="chip3d-btn on" onclick="openNameModal()">👤 Đổi tên (<span id="drawerUserName">Trọng</span>)</button>
+    <button class="chip3d-btn" id="drawerProjectorBtn" onclick="toggleProjectorMode()">🖥️ Máy trình chiếu: Tắt</button>
     <button class="chip3d-btn" onclick="copyRoomInfo()">📋 Copy hướng dẫn cho nhóm</button>
   </div>
 </aside>
@@ -3080,28 +3185,122 @@ function selectChipLayer(zOrder, shouldBroadcast = true) {
 }
 
 /* ==========================================================================
-   D. AMBIENT PARTICLE BACKGROUND & MASTER RENDER LOOP
+   D. MICROCHIP CIRCUIT TRACES & ELECTRIC CURRENT BACKGROUND + RENDER LOOP
    ========================================================================== */
 const bgCanvas = document.getElementById('bgCanvas');
 const bgCtx = bgCanvas.getContext('2d');
-let particles = [];
+let circuitTraces = [];
+let circuitPulses = [];
+let chipNodes = [];
 let mouseX = -999, mouseY = -999;
 
-function initParticles() {
-  bgCanvas.width = window.innerWidth;
-  bgCanvas.height = window.innerHeight;
-  const count = Math.min(44, Math.floor((bgCanvas.width * bgCanvas.height) / 34000));
-  particles = Array.from({ length: count }, () => ({
-    x: Math.random() * bgCanvas.width,
-    y: Math.random() * bgCanvas.height,
-    vx: (Math.random() - 0.5) * 0.35,
-    vy: (Math.random() - 0.5) * 0.35,
-    r: 1.5 + Math.random() * 1.5
-  }));
+function buildCircuitBoard() {
+  const W = bgCanvas.width = window.innerWidth;
+  const H = bgCanvas.height = window.innerHeight;
+  circuitTraces = [];
+  circuitPulses = [];
+  chipNodes = [];
+
+  const grid = Math.max(28, Math.min(44, Math.round(W / 38)));
+  const cols = Math.ceil(W / grid) + 2;
+  const rows = Math.ceil(H / grid) + 2;
+  const traceCount = Math.min(54, Math.max(24, Math.floor((W * H) / 36000)));
+
+  // Generate orthogonal & 45-degree IC/PCB routing traces
+  for (let i = 0; i < traceCount; i++) {
+    let gx = Math.floor(Math.random() * cols);
+    let gy = Math.floor(Math.random() * rows);
+    const pts = [{ x: gx * grid, y: gy * grid }];
+    const segs = 3 + Math.floor(Math.random() * 5);
+    let dir = Math.floor(Math.random() * 4); // 0:R, 1:D, 2:L, 3:U
+
+    for (let s = 0; s < segs; s++) {
+      const len = 1 + Math.floor(Math.random() * 4);
+      const useDiag = Math.random() < 0.35;
+      if (useDiag) {
+        const dx = (Math.random() < 0.5 ? 1 : -1) * Math.min(2, len);
+        const dy = (Math.random() < 0.5 ? 1 : -1) * Math.abs(dx);
+        gx = Math.max(0, Math.min(cols, gx + dx));
+        gy = Math.max(0, Math.min(rows, gy + dy));
+      } else {
+        if (dir === 0) gx = Math.min(cols, gx + len);
+        else if (dir === 1) gy = Math.min(rows, gy + len);
+        else if (dir === 2) gx = Math.max(0, gx - len);
+        else gy = Math.max(0, gy - len);
+        dir = (dir + (Math.random() < 0.5 ? 1 : 3)) % 4;
+      }
+      const nx = gx * grid;
+      const ny = gy * grid;
+      const prev = pts[pts.length - 1];
+      if (nx !== prev.x || ny !== prev.y) pts.push({ x: nx, y: ny });
+    }
+
+    if (pts.length < 2) continue;
+
+    // Precompute cumulative segment lengths for smooth constant-speed current flow
+    const cumLen = [0];
+    let total = 0;
+    for (let k = 1; k < pts.length; k++) {
+      total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+      cumLen.push(total);
+    }
+    if (total < 40) continue;
+
+    const traceObj = {
+      pts,
+      cumLen,
+      total,
+      width: Math.random() < 0.25 ? 1.7 : 1.05,
+      alpha: 0.10 + Math.random() * 0.12
+    };
+    circuitTraces.push(traceObj);
+
+    // Spawn 1-2 electric current pulses per trace
+    const pCount = Math.random() < 0.45 ? 2 : 1;
+    for (let p = 0; p < pCount; p++) {
+      circuitPulses.push({
+        trace: traceObj,
+        dist: Math.random() * total,
+        speed: 45 + Math.random() * 85,
+        tail: 36 + Math.random() * 48,
+        dir: Math.random() < 0.5 ? 1 : -1
+      });
+    }
+  }
+
+  // Subtle dark IC die pads / SMD blocks in background
+  const padCount = Math.min(10, Math.max(4, Math.floor(W / 240)));
+  for (let i = 0; i < padCount; i++) {
+    const w = (1 + Math.floor(Math.random() * 2)) * grid;
+    const h = (1 + Math.floor(Math.random() * 2)) * grid;
+    chipNodes.push({
+      x: Math.floor(Math.random() * (cols - 2)) * grid,
+      y: Math.floor(Math.random() * (rows - 2)) * grid,
+      w,
+      h
+    });
+  }
 }
-initParticles();
+
+function sampleTracePoint(trace, d) {
+  const dist = Math.max(0, Math.min(trace.total, d));
+  const { pts, cumLen } = trace;
+  for (let i = 1; i < cumLen.length; i++) {
+    if (dist <= cumLen[i]) {
+      const segLen = cumLen[i] - cumLen[i - 1] || 1;
+      const t = (dist - cumLen[i - 1]) / segLen;
+      return {
+        x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+        y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t
+      };
+    }
+  }
+  return pts[pts.length - 1];
+}
+
+buildCircuitBoard();
 window.addEventListener('resize', () => {
-  initParticles();
+  buildCircuitBoard();
   chipHero.resize();
   chipLab.resize();
   fitActiveSlide();
@@ -3118,26 +3317,81 @@ function loop(now) {
   updateRemoteCursorsSmooth(dt);
 
   bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
-  bgCtx.fillStyle = 'rgba(56, 232, 255, 0.32)';
-  bgCtx.strokeStyle = 'rgba(56, 232, 255, 0.08)';
-  for (let i = 0; i < particles.length; i++) {
-    const p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
-    if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
 
-    const dMouse = Math.hypot(p.x - mouseX, p.y - mouseY);
-    if (dMouse < 145) {
-      bgCtx.beginPath();
-      bgCtx.moveTo(p.x, p.y);
-      bgCtx.lineTo(mouseX, mouseY);
-      bgCtx.stroke();
-    }
+  // 1. Draw subtle IC package silhouettes
+  bgCtx.save();
+  for (let i = 0; i < chipNodes.length; i++) {
+    const n = chipNodes[i];
+    bgCtx.fillStyle = 'rgba(4, 18, 36, 0.55)';
+    bgCtx.strokeStyle = 'rgba(34, 230, 255, 0.14)';
+    bgCtx.lineWidth = 1;
+    bgCtx.fillRect(n.x, n.y, n.w, n.h);
+    bgCtx.strokeRect(n.x, n.y, n.w, n.h);
+  }
+  bgCtx.restore();
+
+  // 2. Draw PCB/IC copper-cyan routing traces & via rings
+  for (let i = 0; i < circuitTraces.length; i++) {
+    const tr = circuitTraces[i];
+    const pts = tr.pts;
     bgCtx.beginPath();
-    bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    bgCtx.moveTo(pts[0].x, pts[0].y);
+    for (let k = 1; k < pts.length; k++) bgCtx.lineTo(pts[k].x, pts[k].y);
+    bgCtx.strokeStyle = `rgba(24, 200, 235, ${tr.alpha})`;
+    bgCtx.lineWidth = tr.width;
+    bgCtx.stroke();
+
+    // Via pads at start & end of each trace
+    for (const endPt of [pts[0], pts[pts.length - 1]]) {
+      const nearMouse = Math.hypot(endPt.x - mouseX, endPt.y - mouseY) < 160;
+      bgCtx.beginPath();
+      bgCtx.arc(endPt.x, endPt.y, nearMouse ? 3.4 : 2.3, 0, Math.PI * 2);
+      bgCtx.fillStyle = nearMouse ? 'rgba(34, 230, 255, 0.85)' : 'rgba(34, 230, 255, 0.28)';
+      bgCtx.fill();
+    }
+  }
+
+  // 3. Draw luminous electric current pulses streaming along traces
+  bgCtx.save();
+  bgCtx.lineCap = 'round';
+  for (let i = 0; i < circuitPulses.length; i++) {
+    const p = circuitPulses[i];
+    p.dist += p.speed * p.dir * dt;
+    if (p.dist > p.trace.total + p.tail) p.dist = -p.tail;
+    else if (p.dist < -p.tail) p.dist = p.trace.total + p.tail;
+
+    const headDist = Math.max(0, Math.min(p.trace.total, p.dist));
+    const tailDist = Math.max(0, Math.min(p.trace.total, p.dist - p.dir * p.tail));
+    if (Math.abs(headDist - tailDist) < 2) continue;
+
+    const steps = 6;
+    const headPt = sampleTracePoint(p.trace, headDist);
+    const tailPt = sampleTracePoint(p.trace, tailDist);
+    const grad = bgCtx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
+    grad.addColorStop(0, 'rgba(0, 229, 255, 0)');
+    grad.addColorStop(0.7, 'rgba(34, 230, 255, 0.55)');
+    grad.addColorStop(1, 'rgba(180, 250, 255, 0.95)');
+
+    bgCtx.beginPath();
+    for (let s = 0; s <= steps; s++) {
+      const d = tailDist + ((headDist - tailDist) * s) / steps;
+      const pt = sampleTracePoint(p.trace, d);
+      if (s === 0) bgCtx.moveTo(pt.x, pt.y);
+      else bgCtx.lineTo(pt.x, pt.y);
+    }
+    bgCtx.strokeStyle = grad;
+    bgCtx.lineWidth = p.trace.width + 1.1;
+    bgCtx.shadowColor = '#22e6ff';
+    bgCtx.shadowBlur = 10;
+    bgCtx.stroke();
+
+    // Bright electric spark head
+    bgCtx.beginPath();
+    bgCtx.arc(headPt.x, headPt.y, 2.2, 0, Math.PI * 2);
+    bgCtx.fillStyle = '#d8fbff';
     bgCtx.fill();
   }
+  bgCtx.restore();
 
   requestAnimationFrame(loop);
 }
@@ -3152,6 +3406,78 @@ function loop(now) {
    ========================================================================== */
 let myPresenterName = 'Trọng';
 let roomCode = 'DTMF-G3';
+let isProjectorMode = false;
+
+function normalizeVi(str) {
+  return (str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .toLowerCase()
+    .trim();
+}
+
+function isNameMatchingCurrentSlide(name) {
+  const slides = getVisibleSlides();
+  const active = slides[currentSlide];
+  if (!active || !name) return false;
+  const slideSpk = normalizeVi(active.dataset.speaker || '');
+  const me = normalizeVi(name);
+  if (!me || !slideSpk) return false;
+  const aliases = {
+    'trong': ['trong', 'phu trong', 'nguyen phu trong'],
+    'v. hung': ['v. hung', 'viet hung', 'hung', 'nguyen viet hung'],
+    'hung': ['v. hung', 'viet hung', 'hung', 'nguyen viet hung'],
+    'ky': ['ky', 'cao ky', 'nguyen cao ky'],
+    'quang': ['quang', 'tran quang', 'nguyen tran quang'],
+    'tri tin': ['tri tin', 'tin', 'thien tri tin', 'huynh nhan thien tri tin'],
+    'tien thanh': ['tien thanh', 'thanh', 'le tien thanh']
+  };
+  const matchList = aliases[me] || [me];
+  return matchList.some(alias => slideSpk.includes(alias) || alias.includes(slideSpk));
+}
+
+function updateProjectorUI() {
+  const drwBtn = document.getElementById('drawerProjectorBtn');
+  if (drwBtn) {
+    drwBtn.classList.toggle('on', isProjectorMode);
+    drwBtn.textContent = isProjectorMode ? '🖥️ Máy trình chiếu: BẬT' : '🖥️ Máy trình chiếu: Tắt';
+  }
+  const barEl = document.getElementById('barUserName');
+  if (barEl) {
+    barEl.textContent = isProjectorMode ? '🖥️ Máy chiếu' : myPresenterName;
+  }
+  refreshRemoteCursorsForSlide();
+}
+
+function pickProjectorMode() {
+  isProjectorMode = true;
+  const inp = document.getElementById('presenterNameInput');
+  inp.value = 'Máy trình chiếu';
+  myPresenterName = 'Máy trình chiếu';
+  document.querySelectorAll('.quick-spk-btn').forEach(b => {
+    b.classList.toggle('selected', b.id === 'projectorQuickBtn');
+  });
+  try { sessionStorage.setItem('dtmf-projector-mode', '1'); } catch {}
+  updateProjectorUI();
+}
+
+function toggleProjectorMode() {
+  isProjectorMode = !isProjectorMode;
+  try { sessionStorage.setItem('dtmf-projector-mode', isProjectorMode ? '1' : '0'); } catch {}
+  updateProjectorUI();
+}
+
+function refreshRemoteCursorsForSlide() {
+  remoteCursorsMap.forEach(entry => {
+    if (!entry) return;
+    if (isProjectorMode && !isNameMatchingCurrentSlide(entry.senderName)) {
+      entry.active = false;
+      entry.el.classList.remove('active');
+    }
+  });
+}
 let bcChannel = null;
 let mqttSockets = [];
 let pingTimers = [];
@@ -3228,8 +3554,17 @@ function renderRemoteUserCursor(senderId, senderName, rx, ry, isLeft, seq) {
     entry.lastSeq = seq;
   }
 
+  entry.senderName = senderName || entry.senderName || 'Thành viên';
   const label = entry.el.querySelector('span');
-  if (label && senderName) label.textContent = senderName;
+  if (label) label.textContent = entry.senderName;
+
+  // On Projector screen: only show cursor if senderName matches current slide's speaker!
+  if (isProjectorMode && !isNameMatchingCurrentSlide(entry.senderName)) {
+    entry.active = false;
+    entry.el.classList.remove('active');
+    return;
+  }
+
   entry.el.classList.add('active');
   entry.el.classList.toggle('dir-left', !!isLeft);
   entry.active = true;
@@ -3306,6 +3641,8 @@ function setPresenterIdentity(name, room, shouldConnect = true) {
 }
 
 function pickQuickName(name) {
+  isProjectorMode = false;
+  try { sessionStorage.setItem('dtmf-projector-mode', '0'); } catch {}
   const inp = document.getElementById('presenterNameInput');
   inp.value = name;
   myPresenterName = name;
@@ -3582,6 +3919,7 @@ window.addEventListener('storage', e => {
 const _origUpdateUI = updateUI;
 updateUI = function(direction = 'next', animateMorph = true, shouldBroadcast = true) {
   _origUpdateUI(direction, animateMorph);
+  refreshRemoteCursorsForSlide();
   if (shouldBroadcast) {
     broadcastEvent({
       type: 'slide',
@@ -3603,9 +3941,14 @@ try {
     myPresenterName = savedName;
     document.getElementById('presenterNameInput').value = savedName;
   }
+  const savedProj = sessionStorage.getItem('dtmf-projector-mode');
+  if (savedProj === '1') {
+    isProjectorMode = true;
+  }
 } catch {}
 
 setPresenterIdentity(myPresenterName, roomCode, true);
+updateProjectorUI();
 updateUI('next', false, false);
 requestAnimationFrame(loop);
 </script>
