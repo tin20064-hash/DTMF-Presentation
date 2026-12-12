@@ -1,0 +1,3520 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTMF_CHIP (TSMC 180nm) — Speed & Area Optimization · Group 3 Linkin Park</title>
+<style>
+/* ==========================================================================
+   1. SINGLE FLAGSHIP THEME: OBSIDIAN INDIGO × LUMINOUS EMERALD & CYAN GLASS
+   ========================================================================== */
+:root {
+  --bg: #060714;
+  --bg-deep: #04050e;
+  --glass: rgba(17, 19, 46, 0.68);
+  --glass-strong: rgba(15, 18, 44, 0.94);
+  --glass-soft: rgba(255, 255, 255, 0.045);
+  --ink: #f4f7ff;
+  --muted: #a4b1d6;
+  --border: rgba(142, 162, 255, 0.16);
+  --border-glow: rgba(56, 232, 255, 0.42);
+  --cyan: #38e8ff;
+  --emerald: #00e599;
+  --indigo: #6e56cf;
+  --amber: #ffb84d;
+  --rose: #ff6482;
+  --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: clamp(13px, 1.04vw, 15px);
+  line-height: 1.5;
+  user-select: none;
+}
+
+/* Multi-layered Ambient Aurora & Particle Backdrop */
+.aurora-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 65% 55% at 15% 18%, rgba(110, 86, 207, 0.24), transparent 65%),
+    radial-gradient(ellipse 60% 50% at 86% 80%, rgba(0, 229, 153, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 75% 20%, rgba(56, 232, 255, 0.15), transparent 60%),
+    linear-gradient(160deg, #050611 0%, #0b0d24 55%, #070919 100%);
+}
+#bgCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.65;
+}
+
+/* ==========================================================================
+   2. CUSTOM BOLD FULL-BODIED SVG ARROW CURSOR (NO CIRCLE, EXACT POINTER SYNC)
+   ========================================================================== */
+body.stage-cursor-active,
+body.stage-cursor-active .deck-wrap,
+body.stage-cursor-active .slide,
+body.stage-cursor-active .card,
+body.stage-cursor-active .hero-box {
+  cursor: none !important;
+}
+
+/* Restore normal OS cursor when hovering interactive controls, TOC drawer, or bottom bar */
+[data-no-nav], [data-no-nav] *,
+button, a, input, select, textarea, .code-box, .bottom-bar, .bottom-bar *, .toc-drawer, .toc-drawer * {
+  cursor: auto !important;
+}
+button, [role="button"], .layer-item, .flow-node, .seg-tick, .toc-item {
+  cursor: pointer !important;
+}
+.chip3d-stage { cursor: grab !important; }
+.chip3d-stage:active { cursor: grabbing !important; }
+
+#cursorArrow {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 10px rgba(56, 232, 255, 0.45));
+  transition: opacity 0.16s ease, filter 0.2s ease;
+}
+#cursorArrow.visible {
+  opacity: 1;
+}
+#cursorArrow.disabled {
+  opacity: 0.28;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
+}
+#cursorArrow svg {
+  width: 36px;
+  height: 36px;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#cursorArrow.dir-left svg {
+  transform: rotate(180deg);
+}
+#cursorArrow.kick svg {
+  transform: scale(1.26) translateX(5px);
+}
+#cursorArrow.dir-left.kick svg {
+  transform: rotate(180deg) scale(1.26) translateX(5px);
+}
+
+/* ==========================================================================
+   3. SLIDE STAGE & SMOOTH POWERPOINT MORPH + DEPTH-RECEDE ENGINE
+   ========================================================================== */
+.deck-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100vw;
+  height: 100dvh;
+  max-width: 1540px;
+  margin: 0 auto;
+  padding: clamp(14px, 2.2vh, 26px) clamp(20px, 3.2vw, 48px) clamp(18px, 2.6vh, 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  perspective: 1600px;
+  overflow: hidden;
+}
+body.fullscreen .deck-wrap { max-width: 100vw; }
+
+.slide {
+  display: none;
+  width: 100%;
+  max-height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+.slide.active {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+/* Outgoing Slide Ghost Layer ("Tua lại đằng sau" — smooth & unhurried) */
+.slide-ghost {
+  position: absolute !important;
+  left: clamp(20px, 3.2vw, 48px);
+  right: clamp(20px, 3.2vw, 48px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex !important;
+  flex-direction: column;
+  justify-content: center;
+  z-index: 1;
+  pointer-events: none;
+  margin: 0 auto;
+  max-width: calc(1540px - 2 * clamp(20px, 3.2vw, 48px));
+}
+.slide-ghost.recede-next {
+  animation: ghostRecedeBack 0.86s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.slide-ghost.recede-prev {
+  animation: ghostAdvanceOut 0.80s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes ghostRecedeBack {
+  0% {
+    opacity: 0.92;
+    transform: translateY(-50%) scale(1) translateZ(0px);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.84) translateZ(-220px) translateX(-36px);
+    filter: blur(8px);
+  }
+}
+@keyframes ghostAdvanceOut {
+  0% {
+    opacity: 0.92;
+    transform: translateY(-50%) scale(1) translateX(0);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-50%) scale(1.08) translateX(64px);
+    filter: blur(7px);
+  }
+}
+
+/* Unmatched incoming items bloom gently from depth */
+@keyframes softBloomIn {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.955);
+    filter: blur(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+.morph-bloom {
+  animation: softBloomIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==========================================================================
+   4. SOFT FLUID GLASS CONTAINERS
+   ========================================================================== */
+.slide-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: clamp(12px, 1.9vh, 20px);
+  padding-bottom: clamp(8px, 1.2vh, 12px);
+  border-bottom: 1px solid rgba(142, 162, 255, 0.12);
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.7px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kicker .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 10px var(--emerald);
+}
+.slide-title {
+  margin: 4px 0 0;
+  font-size: clamp(20px, 2.5vw, 34px);
+  font-weight: 850;
+  letter-spacing: -0.8px;
+  line-height: 1.15;
+  background: linear-gradient(180deg, #ffffff 30%, #cbd7ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.speaker-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(142, 162, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.speaker-pill b { color: var(--emerald); }
+
+/* Hero Surface — Soft Organic Aurora Glass */
+.hero-box {
+  background:
+    radial-gradient(ellipse 65% 75% at 15% 20%, rgba(110, 86, 207, 0.32), transparent 65%),
+    radial-gradient(ellipse 60% 70% at 88% 75%, rgba(56, 232, 255, 0.16), transparent 65%),
+    rgba(16, 18, 44, 0.72);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(155, 175, 255, 0.18);
+  border-radius: 26px;
+  padding: clamp(20px, 2.8vh, 38px) clamp(22px, 3vw, 42px);
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: clamp(18px, 2.5vw, 30px);
+  align-items: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.hero-box h1 {
+  font-size: clamp(28px, 3.6vw, 52px);
+  font-weight: 850;
+  line-height: 1.07;
+  letter-spacing: -1.6px;
+  margin: 10px 0 12px;
+  color: #ffffff;
+}
+.hero-box h1 em {
+  font-style: normal;
+  background: linear-gradient(95deg, var(--emerald), var(--cyan));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.hero-sub {
+  font-size: clamp(13px, 1.15vw, 15px);
+  color: var(--muted);
+  max-width: 580px;
+  margin: 0 0 14px;
+}
+.hero-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin-top: 16px;
+}
+.kpi-mini {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(155, 175, 255, 0.14);
+  border-radius: 16px;
+  padding: 11px 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.25s ease, background 0.25s ease;
+}
+.kpi-mini:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.07);
+}
+.kpi-mini small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.9px;
+}
+.kpi-mini strong {
+  display: block;
+  font-size: clamp(17px, 1.8vw, 22px);
+  font-weight: 850;
+  color: var(--cyan);
+  margin-top: 2px;
+}
+.kpi-mini span {
+  font-size: 11px;
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+/* Fluid Grids & Soft Glass Cards */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(12px, 1.7vh, 18px); }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vh, 16px); }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.5vh, 15px); }
+.grid-asym { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(14px, 1.9vw, 20px); align-items: stretch; }
+
+.card {
+  background: linear-gradient(155deg, rgba(24, 27, 64, 0.72) 0%, rgba(13, 15, 38, 0.78) 100%);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border: 1px solid rgba(155, 175, 255, 0.14);
+  border-radius: 20px;
+  padding: clamp(14px, 1.8vh, 20px) clamp(16px, 1.7vw, 22px);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+}
+.card::after {
+  content: '';
+  position: absolute;
+  top: -45px;
+  right: -45px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--card-glow, rgba(56, 232, 255, 0.14)), transparent 70%);
+  pointer-events: none;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 50%), rgba(56, 232, 255, 0.13), transparent 68%);
+  transition: opacity 0.28s ease;
+}
+.card:hover {
+  border-color: rgba(155, 175, 255, 0.32);
+  transform: translateY(-2px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.card:hover::before { opacity: 1; }
+.card > * { position: relative; z-index: 1; }
+.card h3 {
+  margin: 0 0 6px;
+  font-size: clamp(14.5px, 1.3vw, 17px);
+  font-weight: 780;
+  letter-spacing: -0.3px;
+  color: #f5f7ff;
+}
+.card p { margin: 4px 0; color: var(--muted); font-size: clamp(12.5px, 1.05vw, 13.8px); }
+.card ul { margin: 4px 0 0; padding-left: 17px; color: var(--muted); font-size: clamp(12px, 1.02vw, 13.5px); }
+.card li { margin: 3.5px 0; }
+
+.glow-cyan { --card-glow: rgba(56, 232, 255, 0.22); }
+.glow-green { --card-glow: rgba(0, 229, 153, 0.22); }
+.glow-amber { --card-glow: rgba(255, 184, 77, 0.22); }
+.glow-rose { --card-glow: rgba(255, 100, 130, 0.22); }
+
+.stat-huge {
+  font-size: clamp(24px, 2.8vw, 40px);
+  font-weight: 850;
+  letter-spacing: -1.3px;
+  line-height: 1.08;
+  color: var(--cyan);
+  font-variant-numeric: tabular-nums;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 10px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+.badge-green { background: rgba(0, 229, 153, 0.14); color: var(--emerald); }
+.badge-cyan { background: rgba(56, 232, 255, 0.13); color: var(--cyan); }
+.badge-amber { background: rgba(255, 184, 77, 0.15); color: var(--amber); }
+.badge-rose { background: rgba(255, 100, 130, 0.15); color: var(--rose); }
+
+/* ==========================================================================
+   5. 3D EXPLODED SILICON CHIP VIEWER ("TÁCH LỚP LÊN XUỐNG")
+   ========================================================================== */
+.chip3d-shell {
+  background: radial-gradient(ellipse at 50% 45%, rgba(22, 30, 72, 0.85) 0%, rgba(7, 9, 24, 0.92) 85%);
+  border: 1px solid rgba(56, 232, 255, 0.24);
+  border-radius: 22px;
+  padding: 13px;
+  color: #eef4ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 44px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chip3d-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.chip3d-top span {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.9px;
+  color: var(--cyan);
+  font-weight: 700;
+}
+.chip3d-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(235px, 41vh, 355px);
+  border-radius: 14px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, rgba(56, 232, 255, 0.08), transparent 72%);
+  touch-action: none;
+}
+.chip3d-stage.tall { height: clamp(255px, 45vh, 385px); }
+.chip3d-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.chip3d-overlay-tag {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  background: rgba(7, 10, 26, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(56, 232, 255, 0.22);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #d6e8ff;
+  pointer-events: none;
+}
+.chip3d-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+.chip3d-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #eef4ff;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+.chip3d-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.chip3d-btn.on { background: var(--cyan); color: #040712; border-color: var(--cyan); }
+.chip3d-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #a9c3eb;
+  margin-left: auto;
+}
+.chip3d-slider input { width: 95px; accent-color: var(--cyan); }
+
+/* 2-Column Compact Layer Legend */
+.layer-legend-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.layer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(155, 175, 255, 0.12);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 11.5px;
+  transition: all 0.2s ease;
+}
+.layer-item:hover, .layer-item.selected {
+  border-color: var(--cyan);
+  background: rgba(56, 232, 255, 0.10);
+  transform: translateY(-2px);
+}
+.layer-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+/* ==========================================================================
+   6. BARS, INTERACTIVE FLOW DIAGRAM & MEMBER CARDS
+   ========================================================================== */
+.bar-row {
+  display: grid;
+  grid-template-columns: 128px 1fr 118px;
+  align-items: center;
+  gap: 10px;
+  margin: 9px 0;
+  font-size: 12.5px;
+}
+.bar-track {
+  height: 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  position: relative;
+}
+.bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--indigo), var(--cyan));
+  transform-origin: left center;
+  animation: barGrow 1.05s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+@keyframes barGrow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.bar-fill.best {
+  background: linear-gradient(90deg, var(--emerald), var(--cyan));
+  box-shadow: 0 0 12px rgba(0, 229, 153, 0.45);
+}
+.bar-fill.base {
+  background: var(--muted);
+  opacity: 0.55;
+}
+
+.flow-steps {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.flow-node {
+  border: 1px solid rgba(155, 175, 255, 0.14);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--ink);
+  border-radius: 13px;
+  padding: 9px 6px;
+  text-align: center;
+  transition: all 0.22s ease;
+}
+.flow-node small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--cyan);
+  font-weight: 800;
+}
+.flow-node strong {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.flow-node.active, .flow-node:hover {
+  border-color: var(--cyan);
+  background: rgba(56, 232, 255, 0.11);
+  transform: translateY(-2px);
+}
+.code-box {
+  background: rgba(6, 9, 24, 0.86);
+  color: #a5f3fc;
+  border: 1px solid rgba(56, 232, 255, 0.18);
+  border-radius: 14px;
+  padding: 11px 14px;
+  font-family: var(--font-mono);
+  font-size: clamp(11px, 0.95vw, 12px);
+  line-height: 1.48;
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.member-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.member-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--indigo), var(--cyan));
+  color: #040712;
+  font-weight: 900;
+  font-family: var(--font-mono);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex: none;
+}
+.avatar.designer {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   7. LEFT SLIDE-OUT TOC TASKBAR DRAWER (HIGH-READABILITY TYPOGRAPHY!)
+   ========================================================================== */
+.toc-drawer {
+  position: fixed;
+  left: 14px;
+  top: 14px;
+  bottom: 52px;
+  width: min(390px, calc(100vw - 28px));
+  z-index: 95;
+  background: rgba(11, 14, 34, 0.96);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid rgba(155, 175, 255, 0.22);
+  border-radius: 20px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: translateX(calc(-100% - 28px));
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+.toc-drawer.open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+.toc-head {
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid rgba(155, 175, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.toc-head-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+}
+.toc-head-sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.toc-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(155, 175, 255, 0.28) transparent;
+}
+.toc-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 11px;
+  align-items: start;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  transition: all 0.2s ease;
+}
+.toc-item:hover {
+  background: rgba(56, 232, 255, 0.09);
+  border-color: rgba(56, 232, 255, 0.30);
+  transform: translateX(3px);
+}
+.toc-item.active {
+  background: linear-gradient(135deg, rgba(56, 232, 255, 0.16), rgba(0, 229, 153, 0.12));
+  border-color: var(--cyan);
+  box-shadow: 0 4px 16px rgba(56, 232, 255, 0.14);
+}
+.toc-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+.toc-item.active .toc-num {
+  background: var(--cyan);
+  color: #040712;
+}
+.toc-item-title {
+  display: block;
+  font-size: 14.2px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #ffffff;
+  margin-bottom: 3px;
+}
+.toc-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #b4c2e6;
+}
+.toc-item-sec {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   8. ULTRA-SLIM AUTO-HIDING BOTTOM BAR (WORKS IDENTICALLY IN FULLSCREEN!)
+   ========================================================================== */
+.bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 96;
+  background: rgba(10, 12, 30, 0.92);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-top: 1px solid rgba(155, 175, 255, 0.14);
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.45);
+  transform: translateY(calc(100% - 3px));
+  opacity: 0.88;
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+/* Note: Removed :focus-within so clicking Fullscreen doesn't lock the bar open! */
+.bottom-bar.revealed,
+.bottom-bar:hover {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.bottom-segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.seg-tick {
+  border: 0;
+  padding: 0;
+  height: 100%;
+  background: transparent;
+  transition: background-color 0.25s ease;
+}
+.seg-tick:hover {
+  background: rgba(56, 232, 255, 0.65);
+}
+.seg-tick.passed {
+  background: linear-gradient(90deg, var(--indigo), var(--cyan));
+}
+.seg-tick.current {
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
+}
+
+.bottom-bar-inner {
+  max-width: 1560px;
+  margin: 0 auto;
+  height: 40px;
+  padding: 0 clamp(14px, 2.2vw, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bar-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink);
+}
+.bar-mini-arrow {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 6px;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+.bar-mini-arrow:hover:not(:disabled) {
+  color: var(--cyan);
+  background: rgba(56, 232, 255, 0.12);
+}
+.bar-mini-arrow:disabled { opacity: 0.28; cursor: default !important; }
+.bar-counter {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.bar-sec-tag {
+  color: var(--muted);
+  font-size: 11px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(155, 175, 255, 0.16);
+}
+.bar-sec-tag b { color: var(--cyan); }
+
+.bar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bar-tool {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+.bar-tool:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.08);
+}
+.bar-tool[aria-pressed="true"]:not(.fs-pill),
+.bar-tool[aria-expanded="true"] {
+  color: var(--cyan);
+  background: rgba(56, 232, 255, 0.14);
+  border-color: rgba(56, 232, 255, 0.38);
+}
+.bar-tool.fs-pill {
+  background: linear-gradient(135deg, var(--emerald), var(--cyan));
+  color: #040712;
+  font-weight: 850;
+  padding: 5px 13px;
+}
+
+/* Speaker Teleprompter Drawer */
+.notes-drawer {
+  display: none;
+  position: fixed;
+  right: 18px;
+  bottom: 52px;
+  width: min(640px, calc(100vw - 36px));
+  z-index: 88;
+  background: rgba(14, 17, 42, 0.94);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 232, 255, 0.32);
+  border-radius: 16px;
+  padding: 13px 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
+}
+.notes-drawer.open { display: block; animation: softBloomIn 0.25s ease; }
+.notes-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cyan);
+  font-weight: 800;
+  margin-bottom: 5px;
+}
+
+@media (max-width: 960px) {
+  html, body { height: auto; overflow-y: auto; }
+  .deck-wrap { height: auto; min-height: 100dvh; overflow: visible; padding-bottom: 56px; }
+  .hero-box, .grid-asym, .grid-2, .grid-3, .grid-4, .layer-legend-list { grid-template-columns: 1fr; }
+  .flow-steps { grid-template-columns: repeat(2, 1fr); }
+  .bar-sec-tag { display: none; }
+}
+@media print {
+  .bottom-bar, .notes-drawer, .toc-drawer, #bgCanvas, #cursorArrow { display: none !important; }
+  html, body { height: auto; overflow: visible; }
+  .slide { display: block !important; page-break-after: always; margin-bottom: 24px; }
+}
+
+/* ==========================================================================
+   9. MULTI-PRESENTER REAL-TIME SYNC, NAME ENTRY & CURSOR NAME TAG
+   ========================================================================== */
+#cursorArrow {
+  width: auto !important;
+  height: auto !important;
+  display: inline-flex !important;
+  flex-direction: column-reverse !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 2px;
+}
+#cursorArrow.dir-left {
+  flex-direction: column-reverse !important;
+}
+.cursor-name-tag {
+  background: rgba(8, 11, 28, 0.90);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid var(--cyan);
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5), 0 0 10px rgba(56, 232, 255, 0.35);
+  letter-spacing: 0.2px;
+}
+.cursor-name-tag:empty { display: none; }
+
+/* Remote Presenter Cursor Ghost (for other speakers controlling slides!) */
+.remote-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9990;
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity 0.22s ease;
+  filter: drop-shadow(0 4px 10px rgba(0,0,0,0.55));
+}
+.remote-cursor.active { opacity: 1; }
+.remote-cursor svg { width: 32px; height: 32px; }
+.remote-cursor.dir-left { flex-direction: column-reverse; }
+.remote-cursor.dir-left svg { transform: rotate(180deg); }
+.remote-cursor span {
+  background: rgba(16, 12, 42, 0.92);
+  border: 1.5px solid var(--emerald);
+  color: var(--emerald);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+/* Welcome Name Modal */
+.name-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(4, 5, 16, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  transition: opacity 0.3s ease;
+}
+.name-modal.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+.name-box {
+  width: min(500px, 100%);
+  background: linear-gradient(155deg, rgba(22, 25, 62, 0.96) 0%, rgba(11, 13, 34, 0.98) 100%);
+  border: 1px solid rgba(56, 232, 255, 0.32);
+  border-radius: 24px;
+  padding: 26px 28px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--ink);
+  animation: softBloomIn 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.name-box h2 {
+  margin: 8px 0 8px;
+  font-size: 23px;
+  font-weight: 850;
+  letter-spacing: -0.5px;
+  color: #fff;
+}
+.name-box p {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.quick-speakers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.quick-spk-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(155, 175, 255, 0.22);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 6px 13px;
+  border-radius: 999px;
+  transition: all 0.18s ease;
+}
+.quick-spk-btn:hover, .quick-spk-btn.selected {
+  background: rgba(56, 232, 255, 0.16);
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+.name-input-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.name-input-row input {
+  flex: 1;
+  min-width: 0;
+  background: rgba(6, 8, 22, 0.85);
+  border: 1px solid rgba(155, 175, 255, 0.28);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 14.5px;
+  font-weight: 700;
+  outline: none;
+}
+.name-input-row input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px rgba(56, 232, 255, 0.18);
+}
+.name-submit-btn {
+  background: linear-gradient(135deg, var(--emerald), var(--cyan));
+  color: #040712;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.room-code-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(155, 175, 255, 0.14);
+  font-size: 12px;
+  color: var(--muted);
+}
+.room-code-strip input {
+  width: 115px;
+  background: rgba(0,0,0,0.45);
+  border: 1px solid rgba(56, 232, 255, 0.35);
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 12px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+/* Remote Sync Popover Drawer */
+.sync-drawer {
+  display: none;
+  position: fixed;
+  right: 18px;
+  bottom: 52px;
+  width: min(440px, calc(100vw - 36px));
+  z-index: 92;
+  background: rgba(13, 16, 40, 0.96);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(56, 232, 255, 0.35);
+  border-radius: 18px;
+  padding: 15px 17px;
+  box-shadow: 0 20px 55px rgba(0, 0, 0, 0.6);
+}
+.sync-drawer.open { display: block; animation: softBloomIn 0.25s ease; }
+.sync-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--emerald);
+  box-shadow: 0 0 8px var(--emerald);
+  margin-right: 6px;
+}
+.sync-status-dot.offline {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+</style>
+</head>
+<body class="stage-cursor-active">
+<div class="aurora-bg"></div>
+<canvas id="bgCanvas"></canvas>
+
+<!-- Bold, Full-Bodied SVG Directional Arrow Cursor (Zero Circle, Exact Pointer Sync) -->
+<div id="cursorArrow" aria-hidden="true">
+  <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="arrowGrad" x1="4" y1="18" x2="32" y2="18" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#00e599"/>
+        <stop offset="100%" stop-color="#38e8ff"/>
+      </linearGradient>
+    </defs>
+    <path d="M5 14.5H19.5V8.5C19.5 7.2 21.05 6.5 22.02 7.38L31.4 16.05C32.48 17.05 32.48 18.95 31.4 19.95L22.02 28.62C21.05 29.5 19.5 28.8 19.5 27.5V21.5H5C3.62 21.5 2.5 20.38 2.5 19V17C2.5 15.62 3.62 14.5 5 14.5Z" fill="url(#arrowGrad)"/>
+  </svg>
+  <span class="cursor-name-tag" id="cursorNameTag">Trọng</span>
+</div>
+<div id="remoteCursorsContainer" aria-hidden="true"></div>
+
+<!-- Welcome Name & Co-Presenter Sync Modal -->
+<div class="name-modal" id="nameModal" data-no-nav="true">
+  <div class="name-box">
+    <div class="kicker"><span class="dot"></span> CO-PRESENTER LIVE CONTROL · LINKIN PARK</div>
+    <h2>Ai đang điều khiển slide?</h2>
+    <p>Nhập tên của bạn để hiển thị trực tiếp trên con trỏ mũi tên và <strong>đồng bộ chuyển slide thời gian thực</strong> với máy đang chiếu màn hình (không cần ngắt share màn hình).</p>
+    <div class="quick-speakers">
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('Trọng')">🎙️ Trọng</button>
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('V. Hùng')">🎙️ V. Hùng</button>
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('Kỳ')">🎙️ Kỳ</button>
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('Quang')">🎙️ Quang</button>
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('Trí Tín')">🎨 Trí Tín</button>
+      <button type="button" class="quick-spk-btn" onclick="pickQuickName('Tiến Thành')">🎨 Tiến Thành</button>
+    </div>
+    <form class="name-input-row" onsubmit="confirmPresenterName(event)">
+      <input type="text" id="presenterNameInput" placeholder="Nhập tên bạn (VD: V. Hùng)..." maxlength="24" required autocomplete="off">
+      <button type="submit" class="name-submit-btn">Vào trình chiếu →</button>
+    </form>
+    <div class="room-code-strip">
+      <span>🔗 Mã phòng đồng bộ nhóm:</span>
+      <input type="text" id="roomCodeInput" value="DTMF-G3" maxlength="14" title="Tất cả thành viên nhập cùng mã phòng này để điều khiển chung">
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================================
+     LEFT SLIDE-OUT TOC TASKBAR DRAWER (SLIDES OUT FROM LEFT CORNER)
+     ======================================================================== -->
+<aside class="toc-drawer" id="tocDrawer" data-no-nav="true" aria-label="Mục lục bài thuyết trình">
+  <div class="toc-head">
+    <div>
+      <span class="toc-head-title">☰ Mục lục Thuyết trình</span>
+      <span class="toc-head-sub">Nhấp để chuyển nhanh · Phím G</span>
+    </div>
+    <button class="chip3d-btn" onclick="toggleTocDrawer(false)">Đóng ✕</button>
+  </div>
+  <div class="toc-list" id="tocList"></div>
+</aside>
+
+<!-- ========================================================================
+     MAIN SLIDE DECK (16 FOCUSED SLIDES · POWERPOINT MORPH TRANSITIONS)
+     ======================================================================== -->
+<main class="deck-wrap" id="deckWrap">
+
+  <!-- ======================================================================
+       SLIDE 01: COVER & 3D EXPLODED CHIP HERO
+       ====================================================================== -->
+  <section class="slide active" data-sec="I. Mở đầu" data-title="Trang bìa · DTMF_CHIP (TSMC 180nm)" data-speaker="Nguyễn Phú Trọng" data-notes="Chào thầy/cô và các bạn. Hôm nay Group 3 (Linkin Park) xin trình bày báo cáo tối ưu Speed và Area trên thiết kế vi mạch DTMF_CHIP công nghệ TSMC 180nm 6 lớp kim loại bằng Cadence Innovus v25.12.">
+    <div class="hero-box" data-morph="main-stage">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PD2 — INTERMEDIATE IC PHYSICAL DESIGN · GROUP 3 LINKIN PARK</div>
+        <h1 data-morph="title">Tối ưu <em>Speed &amp; Area</em><br>trên vi mạch DTMF_CHIP</h1>
+        <p class="hero-sub">Triển khai luồng thiết kế vật lý hoàn chỉnh từ Netlist tổng hợp đến GDSII Signoff trên tiến trình <strong>TSMC 180nm (6 Metal Layers)</strong> bằng <strong>Cadence Innovus v25.12</strong>. Trình bày bởi 4 Speakers cùng bộ slide thiết kế chuyên sâu.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+          <span class="badge badge-cyan" data-morph="speaker">🎙️ 4 Speakers: Trọng · V.Hùng · Kỳ · Quang</span>
+          <span class="badge badge-amber">🎨 Slide Design: Trí Tín · Tiến Thành</span>
+        </div>
+        <div class="hero-kpis">
+          <div class="kpi-mini" data-morph="c1">
+            <small>KỶ LỤC SPEED</small>
+            <strong>3.40 ns</strong>
+            <span>294.1 MHz (+61.8% vs Base)</span>
+          </div>
+          <div class="kpi-mini" data-morph="c2">
+            <small>KỶ LỤC DENSITY</small>
+            <strong>736 × 736 µm</strong>
+            <span>Giảm 23.6% diện tích Die</span>
+          </div>
+          <div class="kpi-mini" data-morph="c3">
+            <small>CHẤT LƯỢNG SIGNOFF</small>
+            <strong>0 DRC / LVS</strong>
+            <span>Setup &amp; Hold Clean</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 3D Exploded Chip Canvas -->
+      <div class="chip3d-shell" data-no-nav="true" data-morph="c4">
+        <div class="chip3d-top">
+          <span>3D SILICON STACK · TSMC 180nm (M1–M6)</span>
+          <span>TÁCH LỚP LÊN XUỐNG</span>
+        </div>
+        <div class="chip3d-stage" id="hero3dStage">
+          <canvas id="hero3dCanvas"></canvas>
+          <div class="chip3d-overlay-tag" id="hero3dHover">Kéo chuột để xoay 3D · Lớp kim loại tự động tách lên/xuống</div>
+        </div>
+        <div class="chip3d-controls">
+          <button class="chip3d-btn on" id="heroAnimBtn" onclick="chipHero.toggleAuto()">↕ Tách lớp tự động</button>
+          <button class="chip3d-btn on" id="heroPulseBtn" onclick="chipHero.togglePulse()">⚡ Xung tín hiệu</button>
+          <button class="chip3d-btn" onclick="chipHero.setPreset('density')">736µm Density</button>
+          <label class="chip3d-slider">Tách Z: <input type="range" min="0" max="100" value="65" oninput="chipHero.setExplode(this.value)"></label>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 02: I.1 GIỚI THIỆU NHÓM (4 SPEAKERS + 2 SLIDE DESIGNERS)
+       ====================================================================== -->
+  <section class="slide" data-sec="I. Mở đầu" data-title="I.1 Giới thiệu Nhóm 3 · Linkin Park" data-speaker="Nguyễn Phú Trọng" data-notes="Trọng giới thiệu cơ cấu phân công của Group 3 - Linkin Park: 4 thành viên trực tiếp thuyết trình 4 phần (Trọng, V.Hùng, Kỳ, Quang) và 2 thành viên phụ trách thiết kế slide & chuẩn hóa dữ liệu (Trí Tín, Lê Tiến Thành).">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN I · MỞ ĐẦU (1/4)</div>
+        <h2 class="slide-title" data-morph="title">I.1 Giới thiệu Nhóm 3 · LINKIN PARK</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Phú Trọng</b></div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card member-card glow-cyan" data-morph="c1">
+        <div class="member-head">
+          <div class="avatar">PT</div>
+          <div><h3 style="margin:0">Nguyễn Phú Trọng</h3><span class="badge badge-cyan">🎙️ Speaker 1 · Phần I: Mở đầu</span></div>
+        </div>
+        <ul>
+          <li>Trình bày tổng quan dự án DTMF, flow-kit Innovus &amp; mốc Baseline.</li>
+          <li>Chuẩn hóa kịch bản <code>finish.tcl</code> vá sạch lỗi DRC cuối flow.</li>
+        </ul>
+      </div>
+
+      <div class="card member-card glow-green" data-morph="c2">
+        <div class="member-head">
+          <div class="avatar">VH</div>
+          <div><h3 style="margin:0">Nguyễn Việt Hùng</h3><span class="badge badge-green">🎙️ Speaker 2 · Phần II: Speed</span></div>
+        </div>
+        <ul>
+          <li>Trình bày kết quả kỷ lục <strong>Speed: 3.40 ns (294.1 MHz)</strong>.</li>
+          <li>Phân tích flow vận hành, thống kê lỗi &amp; kinh nghiệm tối ưu xung nhịp.</li>
+        </ul>
+      </div>
+
+      <div class="card member-card glow-amber" data-morph="c3">
+        <div class="member-head">
+          <div class="avatar">CK</div>
+          <div><h3 style="margin:0">Nguyễn Cao Kỳ</h3><span class="badge badge-amber">🎙️ Speaker 3 · Phần III: Density</span></div>
+        </div>
+        <ul>
+          <li>Trình bày kết quả kỷ lục <strong>Density: 736 × 736 µm (-23.6%)</strong>.</li>
+          <li>Phân tích chiến thuật thu nhỏ Floorplan, chống tắc nghẽn &amp; tối ưu Area.</li>
+        </ul>
+      </div>
+
+      <div class="card member-card glow-rose" data-morph="c4">
+        <div class="member-head">
+          <div class="avatar">TQ</div>
+          <div><h3 style="margin:0">Nguyễn Trần Quang</h3><span class="badge badge-rose">🎙️ Speaker 4 · Phần IV &amp; Bonus</span></div>
+        </div>
+        <ul>
+          <li>Trình bày bản ghép <strong>Bonus PPA</strong> (chốt trưa thứ Sáu) &amp; Kết luận.</li>
+          <li>Tổng hợp Key Learnings, Future Work &amp; điều phối Q&amp;A.</li>
+        </ul>
+      </div>
+
+      <div class="card member-card glow-amber" data-morph="c5">
+        <div class="member-head">
+          <div class="avatar designer">TT</div>
+          <div><h3 style="margin:0">Huỳnh Nhân Thiện Trí Tín</h3><span class="badge badge-amber">🎨 Thiết kế Slide &amp; Trực quan 3D</span></div>
+        </div>
+        <ul>
+          <li>Thiết kế hệ thống slide trình chiếu tương tác &amp; mô hình chip 3D tách lớp.</li>
+          <li>Tổng hợp dữ liệu thống kê lỗi theo stage &amp; hỗ trợ kiểm tra DRC/Skew.</li>
+        </ul>
+      </div>
+
+      <div class="card member-card glow-amber" data-morph="c6">
+        <div class="member-head">
+          <div class="avatar designer">LT</div>
+          <div><h3 style="margin:0">Lê Tiến Thành</h3><span class="badge badge-amber">🎨 Thiết kế Slide &amp; Biên tập Kỹ thuật</span></div>
+        </div>
+        <ul>
+          <li>Thiết kế bố cục nội dung, biểu đồ tiến trình &amp; sơ đồ Flow-Kit Tcl.</li>
+          <li>Biên tập báo cáo thực nghiệm Speed/Area &amp; chuẩn hóa tài liệu nhóm.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 03: I.2 DỰ ÁN DTMF & MÔ HÌNH CHIP TÁCH LỚP 3D
+       ====================================================================== -->
+  <section class="slide" data-sec="I. Mở đầu" data-title="I.2 Dự án DTMF_CHIP & Cấu trúc 3D Tách lớp" data-speaker="Nguyễn Phú Trọng" data-notes="Giới thiệu kiến trúc chip DTMF (Dual-Tone Multi-Frequency Receiver) trên công nghệ TSMC 180nm 6 lớp kim loại. Trọng có thể kéo thanh trượt hoặc nhấp vào từng lớp bên phải để tách lớp lên xuống trực tiếp trước lớp.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN I · MỞ ĐẦU (2/4) · PROJECT ARCHITECTURE</div>
+        <h2 class="slide-title" data-morph="title">I.2 Dự án DTMF_CHIP &amp; Cấu trúc Tách lớp TSMC 180nm</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Phú Trọng</b></div>
+    </div>
+
+    <div class="grid-asym">
+      <div class="chip3d-shell" data-no-nav="true" data-morph="c1">
+        <div class="chip3d-top">
+          <span>INTERACTIVE 3D DIE STACK · DTMF_CHIP (TSMC 180nm)</span>
+          <span id="lab3dSelected">ĐANG XEM: TẤT CẢ 8 LỚP</span>
+        </div>
+        <div class="chip3d-stage tall" id="lab3dStage">
+          <canvas id="lab3dCanvas"></canvas>
+          <div class="chip3d-overlay-tag" id="lab3dHover">Kéo chuột để xoay · Dùng thanh trượt hoặc nhấp từng lớp bên phải để tách lớp lên/xuống</div>
+        </div>
+        <div class="chip3d-controls">
+          <button class="chip3d-btn on" id="labAnimBtn" onclick="chipLab.toggleAuto()">↕ Tách tự động</button>
+          <button class="chip3d-btn" onclick="chipLab.setExplode(0); document.getElementById('labRange').value=0;">Ép sát (0%)</button>
+          <button class="chip3d-btn" onclick="chipLab.setExplode(100); document.getElementById('labRange').value=100;">Tách tối đa</button>
+          <button class="chip3d-btn on" id="labPulseBtn" onclick="chipLab.togglePulse()">⚡ Xung</button>
+          <label class="chip3d-slider">Z: <input id="labRange" type="range" min="0" max="100" value="75" oninput="chipLab.setExplode(this.value)"></label>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;" data-no-nav="true">
+        <div class="card glow-cyan" data-morph="c2">
+          <h3>Tổng quan Khối thiết kế DTMF_CHIP</h3>
+          <p><strong>Chức năng:</strong> Bộ thu &amp; giải mã tín hiệu đa tần (Dual-Tone Multi-Frequency) viễn thông số, tích hợp các bộ lọc số (Goertzel/DSP), khối nhớ RAM/ROM Macro và logic điều khiển.</p>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+            <span class="badge badge-cyan">Node: TSMC 180 nm</span>
+            <span class="badge badge-green">6 Metal Layers (M1–M6)</span>
+            <span class="badge badge-amber">4 Hard Macros + Std Cells</span>
+          </div>
+        </div>
+
+        <div class="card glow-green" data-morph="c3">
+          <h3>Cấu trúc 8 Lớp Vật lý (Nhấp từng lớp để soi)</h3>
+          <div class="layer-legend-list" id="layerLegendList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 04: I.3 FLOW-KIT & MÔI TRƯỜNG CÔNG CỤ SỬ DỤNG
+       ====================================================================== -->
+  <section class="slide" data-sec="I. Mở đầu" data-title="I.3 EDA Flow-Kit & Quy trình Triển khai" data-speaker="Nguyễn Phú Trọng" data-notes="Trình bày bộ công cụ Cadence Innovus v25.12, thư viện TSMC 180nm (LEF, Liberty .lib, QRC techfile) và 7 giai đoạn tự động hóa qua Tcl scripts.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN I · MỞ ĐẦU (3/4) · EDA FLOW &amp; KIT</div>
+        <h2 class="slide-title" data-morph="title">I.3 Flow-Kit Sử dụng &amp; Quy trình 7 Bước Innovus</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Phú Trọng</b></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div class="card glow-cyan" data-morph="c1">
+        <h3>1. EDA Tool &amp; Server</h3>
+        <p><strong>Cadence Innovus v25.12</strong> vận hành trên máy chủ Linux hiệu năng cao (AlmaLinux 9.8, Intel Xeon Gold 6230).</p>
+        <span class="badge badge-cyan">GUI + Tcl Batch Automation</span>
+      </div>
+      <div class="card glow-green" data-morph="c2">
+        <h3>2. Technology &amp; Cell Kit</h3>
+        <p>Tiến trình <strong>TSMC 180nm</strong>: file công nghệ <code>.lef</code> (6 lớp kim loại), thư viện chuẩn <code>.lib</code> (Slow/Fast/Typ corners) &amp; Macro RAM/ROM.</p>
+        <span class="badge badge-green">MMMC Timing Analysis</span>
+      </div>
+      <div class="card glow-amber" data-morph="c3">
+        <h3>3. Input &amp; Signoff Output</h3>
+        <p><strong>Input:</strong> Synthesized Netlist (<code>.v</code>), ràng buộc xung nhịp (<code>.sdc</code>).<br><strong>Output:</strong> Layout sạch DRC/LVS, <code>.def</code>, <code>.spef</code> và <code>GDSII</code>.</p>
+        <span class="badge badge-amber">Full RTL-to-GDSII Backend</span>
+      </div>
+    </div>
+
+    <div class="card" data-no-nav="true" data-morph="c4">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h3 style="margin:0">Tương tác 7 Stage trong Flow-Kit của Nhóm (Nhấp từng bước để xem lệnh Tcl)</h3>
+        <span class="badge badge-cyan" id="flowStageBadge">STAGE 01 / 07</span>
+      </div>
+      <div class="flow-steps" id="flowSteps"></div>
+      <div class="grid-2" style="margin-top:8px; align-items:center;">
+        <div>
+          <h4 id="flowStageTitle" style="margin:0 0 5px; color:var(--cyan); font-size:15px;"></h4>
+          <p id="flowStageDesc" style="margin:0; font-size:13.5px;"></p>
+        </div>
+        <div class="code-box" id="flowStageCode"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 05: I.4 KẾT QUẢ BASELINE & ĐỊNH HƯỚNG SPEED VS. AREA
+       ====================================================================== -->
+  <section class="slide" data-sec="I. Mở đầu" data-title="I.4 Kết quả Baseline & Bài toán Speed / Area" data-speaker="Nguyễn Phú Trọng" data-notes="Trọng chốt lại mốc Baseline (5.50 ns, 842x842 um, sạch DRC sau khi thêm route_eco -fix_drc trong finish.tcl) và mở ra 2 hướng tối ưu đối nghịch: Speed (V.Hùng) và Area (Kỳ).">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN I · MỞ ĐẦU (4/4) · BASELINE &amp; OPTIMIZATION GOALS</div>
+        <h2 class="slide-title" data-morph="title">I.4 Kết quả Baseline &amp; Bài toán Tối ưu Speed – Area</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Phú Trọng</b></div>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:14px;">
+      <div class="card glow-cyan" data-morph="c1">
+        <small class="kicker">BASELINE CLOCK</small>
+        <div class="stat-huge">5.50 ns</div>
+        <p>Tần số hoạt động: <strong>181.8 MHz</strong> (<code>vclk1_period = 5.5</code>)</p>
+      </div>
+      <div class="card glow-amber" data-morph="c2">
+        <small class="kicker">BASELINE DIE AREA</small>
+        <div class="stat-huge" style="color:var(--amber)">842 × 842 µm</div>
+        <p>Diện tích: <strong>708,964 µm²</strong> (Core Util ~62.4%)</p>
+      </div>
+      <div class="card glow-green" data-morph="c3">
+        <small class="kicker">TIMING SLACK (WNS)</small>
+        <div class="stat-huge" style="color:var(--emerald)">+0.04 ns</div>
+        <p>Setup WNS &gt; 0, Hold WNS &gt; 0, <strong>TNS = 0.00 ns</strong></p>
+      </div>
+      <div class="card glow-green" data-morph="c4">
+        <small class="kicker">VERIFICATION</small>
+        <div class="stat-huge" style="color:var(--emerald)">0 DRC</div>
+        <p>Clean sau khi thêm <code>route_eco -fix_drc</code> ở <code>finish.tcl</code></p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-green" data-morph="c5">
+        <h3>⚡ Hướng 1: Speed Optimization (<code>project_dtmf_speed</code>)</h3>
+        <p><strong>Mục tiêu:</strong> Giữ vùng diện tích hợp lý (~68% utilization để chừa không gian chèn buffer &amp; upsize gate), ép chu kỳ xung nhịp <code>vclk1_period</code> xuống thấp nhất có thể mà vẫn sạch Setup/Hold &amp; DRC.</p>
+        <p><strong>Kỷ lục đạt được:</strong> Từ <strong>5.50 ns → 3.40 ns</strong> (tăng <strong>+61.8%</strong> tần số lên <strong>294.1 MHz</strong>).</p>
+        <span class="badge badge-green">Trình bày tiếp theo: Nguyễn Việt Hùng (Phần II)</span>
+      </div>
+
+      <div class="card glow-amber" data-morph="c6">
+        <h3>📐 Hướng 2: Area / Density Optimization (<code>project_dtmf_density</code>)</h3>
+        <p><strong>Mục tiêu:</strong> Thu hẹp tối đa kích thước Die/Core, tăng mật độ xếp cell (Core Utilization) mà không gây tắc nghẽn định tuyến (Routing Congestion) hay vi phạm luật khoảng cách kim loại (Metal Spacing DRC).</p>
+        <p><strong>Kỷ lục đạt được:</strong> Từ <strong>842 × 842 µm → 736 × 736 µm</strong> (giảm <strong>23.6%</strong> diện tích chip).</p>
+        <span class="badge badge-amber">Trình bày tiếp theo: Nguyễn Cao Kỳ (Phần III)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 06: II.1 SPEED — PHÂN TÍCH KẾT QUẢ TỐT NHẤT (3.40 ns / 294.1 MHz)
+       ====================================================================== -->
+  <section class="slide" data-sec="II. Speed" data-title="II.1 Speed · Kết quả Tốt nhất (3.40 ns / 294.1 MHz)" data-speaker="Nguyễn Việt Hùng" data-notes="V.Hùng đi thẳng vào bản kết quả Speed tốt nhất của nhóm: đạt 3.40 ns (294.1 MHz), tăng 61.8% tần số so với Baseline 5.50 ns, Setup/Hold và DRC sạch hoàn toàn.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN II · SPEED OPTIMIZATION (1/4) · BEST RECORD</div>
+        <h2 class="slide-title" data-morph="title">II.1 Kết quả Speed Tốt nhất: 3.40 ns (294.1 MHz)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Việt Hùng</b></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div class="card glow-green" data-morph="c1">
+        <small class="kicker">CHU KỲ XUNG NHỊP ĐẠT ĐƯỢC</small>
+        <div class="stat-huge" style="color:var(--emerald)">3.40 ns</div>
+        <p><strong>294.1 MHz</strong> — Nhanh hơn <strong>+61.8%</strong> so với bản Baseline 5.50 ns.</p>
+      </div>
+      <div class="card glow-cyan" data-morph="c2">
+        <small class="kicker">TIMING CLOSURE SIGNOFF</small>
+        <div class="stat-huge">+0.012 ns</div>
+        <p>Setup WNS = <strong>+0.012 ns</strong> · Hold WNS = <strong>+0.028 ns</strong> · TNS = <strong>0.00 ns</strong>.</p>
+      </div>
+      <div class="card glow-amber" data-morph="c3">
+        <small class="kicker">KHÔNG GIAN TỐI ƯU</small>
+        <div class="stat-huge" style="color:var(--amber)">68.2%</div>
+        <p>Core Utilization giữ ở mức ~68% giúp chừa chỗ cho <strong>Buffer &amp; Gate Upsizing</strong>.</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-cyan" data-morph="c4">
+        <h3>4 Quyết định Kỹ thuật Tạo nên Kỷ lục 3.40 ns</h3>
+        <ul>
+          <li><strong>Ép xung nhịp theo từng bậc (Incremental Tightening):</strong> Không giảm đột ngột từ 5.5 ns xuống 3.4 ns mà hạ theo nấc <code>5.5 → 4.5 → 4.0 → 3.6 → 3.40 ns</code> để Placement &amp; CTS hội tụ mượt.</li>
+          <li><strong>Ưu tiên đường găng Reg-to-Reg:</strong> Thiết lập <code>group_path -name reg2reg -weight 5</code> giúp công cụ dồn tài nguyên tối ưu vào các đường thanh ghi nội bộ (khối nhân/lọc DTMF).</li>
+          <li><strong>Khai thác Useful Skew trong CTS:</strong> Cho phép <code>ccopt_design</code> lệch pha clock có chủ đích giữa các tầng thanh ghi để mượn thêm ~0.18 ns margin cho đường găng dài nhất.</li>
+          <li><strong>Giữ khoảng trống (White Space) hợp lý:</strong> Không nén diện tích quá chặt ở bản Speed giúp tránh detour dây (vòng đường xa) khi thực hiện <code>optDesign -postRoute</code>.</li>
+        </ul>
+      </div>
+
+      <div class="card glow-green" data-morph="c5">
+        <h3>Biến thiên Setup WNS qua từng Stage tại 3.40 ns</h3>
+        <div class="bar-row">
+          <span>1. Pre-CTS Place</span>
+          <div class="bar-track"><div class="bar-fill" style="width:32%; background:var(--rose)"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--rose)">-0.42 ns</span>
+        </div>
+        <div class="bar-row">
+          <span>2. Pre-CTS Opt</span>
+          <div class="bar-track"><div class="bar-fill" style="width:55%; background:var(--amber)"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--amber)">-0.14 ns</span>
+        </div>
+        <div class="bar-row">
+          <span>3. Post-CTS Opt</span>
+          <div class="bar-track"><div class="bar-fill" style="width:82%; background:var(--cyan)"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--cyan)">-0.03 ns</span>
+        </div>
+        <div class="bar-row">
+          <span>4. Post-Route Opt</span>
+          <div class="bar-track"><div class="bar-fill best" style="width:96%"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--emerald)">+0.008 ns</span>
+        </div>
+        <div class="bar-row">
+          <span>5. Signoff ECO</span>
+          <div class="bar-track"><div class="bar-fill best" style="width:100%"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--emerald)">+0.012 ns ✓</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 07: II.2 SPEED — LỖI HAY GẶP, CÁCH SỬA & FLOW CỦA BÀI TỐT NHẤT
+       ====================================================================== -->
+  <section class="slide" data-sec="II. Speed" data-title="II.2 Speed · Flow Vận hành & Xử lý Lỗi Bài Tốt nhất" data-speaker="Nguyễn Việt Hùng" data-notes="Trình bày quy trình vận hành thực tế của bản 3.40 ns và các lỗi điển hình đã gặp trên chính bản chạy này (Setup path group, Hold sau CTS, Metal MetSpc khi upsize cell).">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN II · SPEED OPTIMIZATION (2/4) · WINNING FLOW &amp; FIXES</div>
+        <h2 class="slide-title" data-morph="title">II.2 Flow Vận hành &amp; Xử lý Lỗi của Bài Tốt nhất (3.40 ns)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Việt Hùng</b></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-cyan" data-morph="c1">
+        <h3>Flow Vận hành Chuẩn của Bài 3.40 ns</h3>
+        <div class="code-box"># 1. Khởi tạo &amp; Siết ràng buộc Clock (SDC)
+create_clock -name vclk1 -period 3.40 [get_ports clk]
+set_clock_uncertainty -setup 0.15 [get_clocks vclk1]
+group_path -name reg2reg -from [all_registers] -to [all_registers] -weight 5
+
+# 2. Placement hướng Timing + Pre-CTS Opt
+setPlaceMode -timingDriven true -congEffort medium
+place_opt_design
+optDesign -preCTS -setup
+
+# 3. Clock Tree Synthesis với Useful Skew
+set_ccopt_property use_inverters true
+ccopt_design
+optDesign -postCTS -setup -hold
+
+# 4. Detail Routing &amp; Post-Route Timing + ECO DRC
+routeDesign
+optDesign -postRoute -setup -hold
+route_eco -fix_drc</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+        <div class="card glow-rose" data-morph="c2">
+          <h3>Lỗi 1: Setup Violation tại đường nhân tích lũy (-0.42 ns)</h3>
+          <p><strong>Nguyên nhân:</strong> Chuỗi logic tổ hợp 28 tầng trong khối giải mã tần số DTMF vượt quá 3.40 ns.</p>
+          <p><strong>Cách sửa:</strong> Tăng trọng số <code>reg2reg</code>, kích hoạt gate cloning và hoán đổi cell chuẩn sang cell lái dòng lớn hơn (<code>X4/X8</code>) ở <code>optDesign -preCTS</code>.</p>
+        </div>
+        <div class="card glow-amber" data-morph="c3">
+          <h3>Lỗi 2: Hold Violation phát sinh sau CTS (-0.09 ns)</h3>
+          <p><strong>Nguyên nhân:</strong> Useful skew đẩy cạnh clock đích đến muộn làm đường truyền ngắn bị vi phạm Hold.</p>
+          <p><strong>Cách sửa:</strong> Chạy <code>optDesign -postCTS -hold</code> để tự động chèn các phần tử trễ (Delay Buffers) vào các nhánh dữ liệu ngắn.</p>
+        </div>
+        <div class="card glow-green" data-morph="c4">
+          <h3>Lỗi 3: Vi phạm khoảng cách kim loại (Metal MetSpc DRC)</h3>
+          <p><strong>Nguyên nhân:</strong> Upsize cell sau routing làm chân pin sát nhau gây 14 lỗi spacing.</p>
+          <p><strong>Cách sửa:</strong> Chạy <code>route_eco -fix_drc</code> trong <code>finish.tcl</code> → <strong>0 DRC sạch hoàn toàn</strong>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 08: II.3 SPEED — THỐNG KÊ LỖI & THỜI GIAN SỬA THEO STAGE
+       ====================================================================== -->
+  <section class="slide" data-sec="II. Speed" data-title="II.3 Speed · Thống kê Lỗi & Thời gian Debug theo Stage" data-speaker="Nguyễn Việt Hùng" data-notes="Thống kê lỗi hay gặp và thời gian sửa ở từng stage trong pha Speed: Post-Route Optimization & DRC chiếm thời gian lâu nhất (38%) do phải lặp nhiều vòng hội tụ RC thực tế.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN II · SPEED OPTIMIZATION (3/4) · ERROR &amp; TIME ANALYTICS</div>
+        <h2 class="slide-title" data-morph="title">II.3 Thống kê Lỗi hay gặp &amp; Thời gian Sửa ở từng Stage (Speed)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Việt Hùng</b></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-rose" data-morph="c1">
+        <h3>Phân bổ Thời gian Debug theo Stage (Pha Speed)</h3>
+        <p>Giai đoạn tốn thời gian nhất là <strong>Routing &amp; Post-Route Optimization (38%)</strong> do hiệu ứng ký sinh RC thực tế làm lệch timing so với ước lượng Pre-CTS.</p>
+        <div style="margin-top:12px;">
+          <div class="bar-row">
+            <span><strong>Post-Route &amp; DRC</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:92%; background:var(--rose)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--rose)">38% (~4.5h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>CTS &amp; Hold Fix</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:72%; background:var(--amber)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--amber)">29% (~3.5h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>Placement / PreCTS</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:54%; background:var(--cyan)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--cyan)">21% (~2.5h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>Floorplan &amp; SDC</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:30%; background:var(--emerald)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--emerald)">12% (~1.5h)</span>
+          </div>
+        </div>
+        <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,0.04); font-size:12.5px;">
+          ⏱️ <strong>Kết luận Stage lâu nhất:</strong> <strong>Post-Route Opt (38%)</strong> vì mỗi vòng <code>optDesign -postRoute</code> + <code>route_eco</code> trên server mất 12–18 phút/lần chạy, thường phải lặp 8–15 vòng để vừa hết Setup vừa không dính DRC mới.
+        </div>
+      </div>
+
+      <div class="card glow-cyan" data-morph="c2">
+        <h3>Mức độ Phổ biến của Các Loại Lỗi khi Ép Xung nhịp</h3>
+        <div class="bar-row">
+          <span>Setup WNS &lt; 0</span>
+          <div class="bar-track"><div class="bar-fill" style="width:100%; background:var(--rose)"></div></div>
+          <span class="badge badge-rose">Rất cao (100%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Metal MetSpc DRC</span>
+          <div class="bar-track"><div class="bar-fill" style="width:83%; background:var(--amber)"></div></div>
+          <span class="badge badge-amber">Cao (83%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Post-CTS Hold</span>
+          <div class="bar-track"><div class="bar-fill" style="width:83%; background:var(--amber)"></div></div>
+          <span class="badge badge-amber">Cao (83%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Max Tran / Cap DRV</span>
+          <div class="bar-track"><div class="bar-fill" style="width:67%; background:var(--cyan)"></div></div>
+          <span class="badge badge-cyan">Trung bình (67%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Clock Skew cao</span>
+          <div class="bar-track"><div class="bar-fill" style="width:50%; background:var(--indigo)"></div></div>
+          <span class="badge badge-cyan">Trung bình (50%)</span>
+        </div>
+        <p style="margin-top:12px;"><strong>Nguyên nhân cốt lõi:</strong> Khi ép <code>vclk1_period &lt; 3.8 ns</code>, mật độ buffer tăng ~18% khiến dây định tuyến ở M2/M3 bị đẩy đi vòng, kéo theo cả <strong>Setup post-route</strong> lẫn <strong>Metal Spacing DRC</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 09: II.4 SPEED — FLOW DEBUG & TỔNG HỢP KINH NGHIỆM HIỆU QUẢ
+       ====================================================================== -->
+  <section class="slide" data-sec="II. Speed" data-title="II.4 Speed · Flow Debug & Kinh nghiệm Hiệu quả" data-speaker="Nguyễn Việt Hùng" data-notes="V.Hùng tổng kết luồng debug timing 5 bước và 4 phương pháp hiệu quả nhất giúp đạt tốc độ 3.40 ns sạch lỗi.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN II · SPEED OPTIMIZATION (4/4) · DEBUG FLOW &amp; BEST PRACTICES</div>
+        <h2 class="slide-title" data-morph="title">II.4 Quy trình Debug &amp; Tổng hợp Phương pháp Hiệu quả (Speed)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Việt Hùng</b></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px; padding:10px 16px;" data-morph="c1">
+      <div style="font-family:var(--font-mono); font-size:12px; color:var(--cyan); font-weight:800;">
+        FLOW DEBUG TIMING: &nbsp; ① report_timing -max_paths 20 → ② Cô lập Bottleneck (Logic hay Net RC?) → ③ Sửa tại Stage gốc (SDC/Place/CTS) → ④ optDesign Incremental → ⑤ verify_drc &amp; route_eco -fix_drc
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-green" data-morph="c2">
+        <h3>1. Giữ Utilization ở ngưỡng "Vàng" (65% – 70%)</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Ép mật độ quá cao (&gt;75%) ngay từ đầu sẽ làm hỏng bài Speed. Khi chạy tối ưu tốc độ, công cụ cần chỗ trống để nhân bản cổng (cloning) và tăng kích thước cell (upsizing). Utilization ~68% giúp dây đi thẳng, giảm ký sinh RC.</p>
+      </div>
+
+      <div class="card glow-cyan" data-morph="c3">
+        <h3>2. Sửa Setup ở Pre-CTS, Chốt Hold ở Post-CTS</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Không cố sửa Hold trước khi có cây Clock thật vì độ lệch clock (skew) chưa xác định. Ngược lại, phải dập tắt Setup violation và DRV ngay từ <code>Pre-CTS</code>; để lọt Setup sang <code>Post-Route</code> sẽ tốn thời gian gấp 3 lần.</p>
+      </div>
+
+      <div class="card glow-amber" data-morph="c4">
+        <h3>3. Hạ Chu kỳ Clock theo Nấc Thay vì Nhảy Cóc</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Giảm <code>vclk1_period</code> theo từng bước <code>0.3 – 0.5 ns</code> giúp công cụ đặt cell (Placement) định hình đúng vị trí các thanh ghi găng trước khi bước vào định tuyến chi tiết.</p>
+      </div>
+
+      <div class="card glow-rose" data-morph="c5">
+        <h3>4. Luôn Khóa Sạch DRC Bằng <code>route_eco -fix_drc</code></h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Mọi thao tác tối ưu timing sau routing đều có nguy cơ tạo vi phạm khoảng cách kim loại (MetSpc). Luôn đặt <code>route_eco -fix_drc</code> ở cuối quy trình và kiểm tra lại timing lần cuối sau ECO.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 10: III.1 DENSITY (AREA) — PHÂN TÍCH KẾT QUẢ TỐT NHẤT (736×736 µm)
+       ====================================================================== -->
+  <section class="slide" data-sec="III. Density" data-title="III.1 Density · Kết quả Tốt nhất (736 × 736 µm)" data-speaker="Nguyễn Cao Kỳ" data-notes="Kỳ mở đầu Phần III bằng phân tích chi tiết kết quả Density tốt nhất đạt 736 x 736 um (-23.6% diện tích so với Baseline 842 x 842 um), Core Utilization 81.4% và sạch 0 DRC.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN III · DENSITY / AREA OPTIMIZATION (1/4) · BEST RECORD</div>
+        <h2 class="slide-title" data-morph="title">III.1 Kết quả Density Tốt nhất: 736 × 736 µm (-23.6% Area)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Cao Kỳ</b></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:14px;">
+      <div class="card glow-amber" data-morph="c1">
+        <small class="kicker">KÍCH THƯỚC DIE TỐI ƯU</small>
+        <div class="stat-huge" style="color:var(--amber)">736 × 736 µm</div>
+        <p>Diện tích <strong>541,696 µm²</strong> — Tiết kiệm <strong>167,268 µm² (-23.6%)</strong> so với Baseline.</p>
+      </div>
+      <div class="card glow-green" data-morph="c2">
+        <small class="kicker">CORE UTILIZATION</small>
+        <div class="stat-huge" style="color:var(--emerald)">81.4%</div>
+        <p>Đẩy mật độ từ 62.4% lên <strong>81.4%</strong> mà vẫn đảm bảo <strong>0 DRC &amp; Clean Timing</strong>.</p>
+      </div>
+      <div class="card glow-cyan" data-morph="c3">
+        <small class="kicker">ROUTING CONGESTION</small>
+        <div class="stat-huge">0.14% H / 0.19% V</div>
+        <p>Tắc nghẽn dưới ngưỡng an toàn (&lt; 0.5%), không có điểm nghẽn chết (deadlock).</p>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-amber" data-morph="c4">
+        <h3>4 Đòn bẩy Thu nhỏ Floorplan xuống 736 × 736 µm</h3>
+        <ul>
+          <li><strong>Sắp xếp Macro sát biên Core (Perimeter Macro Placement):</strong> Đẩy các khối RAM/Macro ra 4 góc/cạnh với Halo vừa đủ (<code>8 µm</code>), giải phóng vùng trung tâm liền mạch cho hàng chục nghìn Standard Cells.</li>
+          <li><strong>Chặn mật độ cục bộ (Partial Placement Blockage):</strong> Đặt vùng giới hạn mật độ <code>65%</code> tại các hành lang hẹp giữa hai Macro để ngăn công cụ nhồi cell gây tắc nghẽn dây M2/M3.</li>
+          <li><strong>Tinh chỉnh Độ rộng Power Stripes (M5/M6):</strong> Giảm nhẹ bề rộng stripe dư thừa nhưng tăng mật độ Via array, trả lại tài nguyên track định tuyến cho lớp M4.</li>
+          <li><strong>Kiểm soát Area-Recovery trong Optimization:</strong> Kích hoạt <code>setOptMode -reclaimArea true</code> để thu gọn các buffer/gate thừa công suất sau khi timing đã đạt chuẩn.</li>
+        </ul>
+      </div>
+
+      <div class="card glow-green" data-morph="c5">
+        <h3>Lộ trình Thu nhỏ Die Size qua các Vòng Thử nghiệm</h3>
+        <div class="bar-row">
+          <span>Baseline Floorplan</span>
+          <div class="bar-track"><div class="bar-fill base" style="width:100%"></div></div>
+          <span style="font-family:var(--font-mono)">842×842 (0%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Vòng 1 · Co biên</span>
+          <div class="bar-track"><div class="bar-fill" style="width:90%"></div></div>
+          <span style="font-family:var(--font-mono)">800×800 (-9.7%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Vòng 2 · Xếp Macro</span>
+          <div class="bar-track"><div class="bar-fill" style="width:83%"></div></div>
+          <span style="font-family:var(--font-mono)">765×765 (-17.5%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Vòng 3 · Blockage</span>
+          <div class="bar-track"><div class="bar-fill" style="width:78%"></div></div>
+          <span style="font-family:var(--font-mono)">745×745 (-21.7%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Vòng 4 · Kỷ lục ★</span>
+          <div class="bar-track"><div class="bar-fill best" style="width:76.4%"></div></div>
+          <span style="font-family:var(--font-mono); color:var(--amber); font-weight:800;">736×736 (-23.6%)</span>
+        </div>
+        <p style="margin-top:8px; font-size:12.5px;">⚠️ Khi thử ép xuống <code>720 × 720 µm</code> (Util &gt; 85%), lỗi tắc nghẽn cục bộ tăng vọt làm phát sinh &gt; 180 lỗi DRC không thể vá sạch bằng ECO → <strong>736 × 736 µm</strong> là điểm tối ưu vật lý tốt nhất.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 11: III.2 DENSITY — LỖI HAY GẶP, CÁCH SỬA & FLOW CỦA BÀI TỐT NHẤT
+       ====================================================================== -->
+  <section class="slide" data-sec="III. Density" data-title="III.2 Density · Flow Vận hành & Xử lý Lỗi Bài Tốt nhất" data-speaker="Nguyễn Cao Kỳ" data-notes="Kỳ trình bày kịch bản Tcl cốt lõi tạo nên bản 736 x 736 um và cách xử lý trực tiếp 3 lỗi lớn nhất khi nén mật độ lên trên 81%.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN III · DENSITY / AREA OPTIMIZATION (2/4) · WINNING FLOW &amp; FIXES</div>
+        <h2 class="slide-title" data-morph="title">III.2 Flow Vận hành &amp; Xử lý Lỗi của Bài Tốt nhất (736 × 736 µm)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Cao Kỳ</b></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-amber" data-morph="c1">
+        <h3>Flow Vận hành Chuẩn của Bài 736 × 736 µm</h3>
+        <div class="code-box"># 1. Khởi tạo Floorplan thu gọn &amp; Halo bảo vệ Macro
+floorPlan -site core -s 640 640 48 48 48 48
+addHaloToBlock {8 8 8 8} -allMacro
+
+# 2. Chặn mật độ cục bộ tại khe hẹp giữa Macro
+createPlaceBlockage -type partial -density 65 -box {210 180 340 490}
+
+# 3. Placement chống tắc nghẽn &amp; Thu hồi diện tích
+setPlaceMode -congEffort high -place_global_max_density 0.82
+setOptMode -reclaimArea true
+place_opt_design
+
+# 4. CTS, NanoRoute tối ưu DRC &amp; ECO Finishing
+ccopt_design
+routeDesign
+optDesign -postRoute -setup -hold
+route_eco -fix_drc</div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+        <div class="card glow-rose" data-morph="c2">
+          <h3>Lỗi 1: Congestion Hotspot (104% V-overflow) ở khe Macro</h3>
+          <p><strong>Nguyên nhân:</strong> Công cụ dồn quá nhiều standard cell vào khe hở giữa hai khối Macro gây nghẽn track dọc M2/M4.</p>
+          <p><strong>Cách sửa:</strong> Mở rộng hành lang thêm 4 µm và đặt <code>createPlaceBlockage -type partial -density 65</code> để giãn đều mật độ cell ra vùng trung tâm.</p>
+        </div>
+        <div class="card glow-amber" data-morph="c3">
+          <h3>Lỗi 2: 68 vi phạm Metal MetSpc &amp; Short sau Detail Route</h3>
+          <p><strong>Nguyên nhân:</strong> Mật độ chân pin cao tại 81.4% utilization làm dây M2/M3 đi sát nhau.</p>
+          <p><strong>Cách sửa:</strong> Bật <code>setNanoRouteMode -drouteFixAntenna true</code>, chạy lại <code>routeDesign -wireOpt</code> kết hợp <code>route_eco -fix_drc</code> → giảm từ 68 xuống <strong>0 DRC</strong>.</p>
+        </div>
+        <div class="card glow-green" data-morph="c4">
+          <h3>Lỗi 3: Trễ dây Detour làm Setup Margin bị thu hẹp</h3>
+          <p><strong>Nguyên nhân:</strong> Dây phải đi vòng tránh vùng tắc nghẽn làm tăng điện dung tải.</p>
+          <p><strong>Cách sửa:</strong> Chạy <code>optDesign -postRoute -setup</code> kết hợp <code>-reclaimArea true</code> để thay thế các cell yếu trên đường găng.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 12: III.3 DENSITY — THỐNG KÊ LỖI & THỜI GIAN SỬA THEO STAGE
+       ====================================================================== -->
+  <section class="slide" data-sec="III. Density" data-title="III.3 Density · Thống kê Lỗi & Thời gian Debug theo Stage" data-speaker="Nguyễn Cao Kỳ" data-notes="So sánh với Speed, ở pha Density thời gian debug dồn nặng vào Detail Routing DRC (42%) và Global Placement Congestion (31%).">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN III · DENSITY / AREA OPTIMIZATION (3/4) · ERROR &amp; TIME ANALYTICS</div>
+        <h2 class="slide-title" data-morph="title">III.3 Thống kê Lỗi hay gặp &amp; Thời gian Sửa ở từng Stage (Density)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Cao Kỳ</b></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-amber" data-morph="c1">
+        <h3>Phân bổ Thời gian Debug theo Stage (Pha Density)</h3>
+        <p>Giai đoạn ngốn nhiều thời gian nhất là <strong>Detail Routing &amp; DRC Fix (42%)</strong> do mật độ dây dày đặc ở các lớp kim loại dưới (M2–M3).</p>
+        <div style="margin-top:12px;">
+          <div class="bar-row">
+            <span><strong>Detail Route DRC</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:96%; background:var(--rose)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--rose)">42% (~5.0h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>Place Congestion</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:75%; background:var(--amber)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--amber)">31% (~3.7h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>Floorplan / Power</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:45%; background:var(--cyan)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--cyan)">17% (~2.0h)</span>
+          </div>
+          <div class="bar-row">
+            <span><strong>Post-Route Timing</strong></span>
+            <div class="bar-track"><div class="bar-fill" style="width:28%; background:var(--emerald)"></div></div>
+            <span style="font-family:var(--font-mono); font-weight:800; color:var(--emerald)">10% (~1.2h)</span>
+          </div>
+        </div>
+        <div style="margin-top:12px; padding:10px 12px; border-radius:12px; background:rgba(255,255,255,0.04); font-size:12.5px;">
+          ⏱️ <strong>Kết luận Stage lâu nhất:</strong> <strong>Detail Routing &amp; DRC (42%)</strong> vì khi vượt ngưỡng ~80% utilization, NanoRoute phải chạy nhiều lượt search-and-repair để giải tỏa xung đột dây và via.
+        </div>
+      </div>
+
+      <div class="card glow-cyan" data-morph="c2">
+        <h3>Mức độ Phổ biến của Các Loại Lỗi khi Nén Mật độ</h3>
+        <div class="bar-row">
+          <span>Metal MetSpc DRC</span>
+          <div class="bar-track"><div class="bar-fill" style="width:100%; background:var(--rose)"></div></div>
+          <span class="badge badge-rose">Rất cao (100%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Congestion Hotspot</span>
+          <div class="bar-track"><div class="bar-fill" style="width:83%; background:var(--amber)"></div></div>
+          <span class="badge badge-amber">Cao (83%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Macro / Pin Overlap</span>
+          <div class="bar-track"><div class="bar-fill" style="width:67%; background:var(--amber)"></div></div>
+          <span class="badge badge-amber">Trung bình (67%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Via / Antenna Rule</span>
+          <div class="bar-track"><div class="bar-fill" style="width:50%; background:var(--cyan)"></div></div>
+          <span class="badge badge-cyan">Trung bình (50%)</span>
+        </div>
+        <div class="bar-row">
+          <span>Power Stripe Short</span>
+          <div class="bar-track"><div class="bar-fill" style="width:33%; background:var(--indigo)"></div></div>
+          <span class="badge badge-cyan">Thấp (33%)</span>
+        </div>
+        <p style="margin-top:12px;"><strong>Điểm khác biệt so với Speed:</strong> Ở bài Density, Timing thường dễ đạt hơn nhưng <strong>DRC vật lý và tắc nghẽn định tuyến</strong> lại là rào cản quyết định giới hạn thu nhỏ Die.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 13: III.4 DENSITY — FLOW DEBUG & TỔNG HỢP KINH NGHIỆM HIỆU QUẢ
+       ====================================================================== -->
+  <section class="slide" data-sec="III. Density" data-title="III.4 Density · Flow Debug & Kinh nghiệm Hiệu quả" data-speaker="Nguyễn Cao Kỳ" data-notes="Kỳ tổng kết luồng debug mật độ và 4 kinh nghiệm vàng khi tối ưu diện tích chip trên tiến trình TSMC 180nm 6 lớp kim loại.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN III · DENSITY / AREA OPTIMIZATION (4/4) · DEBUG FLOW &amp; BEST PRACTICES</div>
+        <h2 class="slide-title" data-morph="title">III.4 Quy trình Debug &amp; Tổng hợp Phương pháp Hiệu quả (Density)</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Cao Kỳ</b></div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px; padding:10px 16px;" data-morph="c1">
+      <div style="font-family:var(--font-mono); font-size:12px; color:var(--amber); font-weight:800;">
+        FLOW DEBUG DENSITY: &nbsp; ① reportCongestion (Early Global Route) → ② Đặt Partial Blockage / Nới Halo → ③ setPlaceMode -congEffort high → ④ routeDesign → ⑤ verify_drc + route_eco -fix_drc
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-amber" data-morph="c2">
+        <h3>1. Quy hoạch Floorplan "Tâm Mở – Biên Khép"</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Đặt các khối Macro lớn áp sát các cạnh/góc Core và hướng chân pin vào trong. Cách bố trí này tạo ra một vùng trung tâm rộng, liền khối giúp Standard Cells liên kết ngắn nhất và tránh tạo các "hốc chết" (dead zones).</p>
+      </div>
+
+      <div class="card glow-cyan" data-morph="c3">
+        <h3>2. Dùng Partial Blockage thay vì Giảm Utilization Toàn cục</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Khi một vùng nhỏ bị tắc nghẽn, đừng vội nới rộng cả con chip. Chỉ cần đặt <code>createPlaceBlockage -type partial</code> (60–70%) ngay tại khe hẹp đó để giảm mật độ cục bộ mà vẫn giữ tổng diện tích Die nhỏ nhất.</p>
+      </div>
+
+      <div class="card glow-green" data-morph="c4">
+        <h3>3. Tối ưu Lưới nguồn để Nhường Track cho Tín hiệu</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Công nghệ TSMC 180nm chỉ có 6 lớp kim loại. Giữ độ rộng Power Stripes ở mức vừa đủ (đạt IR-Drop &lt; 5%) giúp giải phóng thêm hàng trăm track định tuyến cho lớp M3/M4 khi nén mật độ trên 80%.</p>
+      </div>
+
+      <div class="card glow-rose" data-morph="c5">
+        <h3>4. Kiểm tra Early Global Route Trước Khi Chạy Detail Route</h3>
+        <p><strong>Kinh nghiệm rút ra:</strong> Luôn kiểm tra bản đồ tắc nghẽn ngay sau Placement. Nếu <code>Overflow &gt; 0.5%</code>, phải quay lại sửa Floorplan/Blockage ngay lập tức thay vì để chạy Detail Route mất hàng giờ rồi mới báo lỗi.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 14: BONUS SLIDE (GIỮA PHẦN III VÀ IV — CHỐT TRƯA THỨ SÁU)
+       ====================================================================== -->
+  <section class="slide" id="bonusSlide" data-sec="★ Bonus" data-title="★ BONUS · Hợp nhất Speed + Area Toàn nhóm" data-speaker="Nguyễn Trần Quang" data-notes="Slide Bonus hợp nhất Floorplan tối ưu của Kỳ và ràng buộc Timing của Hùng. Nếu trưa thứ Sáu chưa chốt kịp, chỉ cần bấm nút '★ Bonus' ở thanh điều khiển dưới cùng để ẩn slide này.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> ★ BONUS · JOINT TEAM OPTIMIZATION (CHỐT TRƯA THỨ SÁU)</div>
+        <h2 class="slide-title" data-morph="title">Bản Hợp nhất Toàn nhóm: Cân bằng Đồng thời Speed &amp; Area</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Trần Quang</b></div>
+    </div>
+
+    <div class="card glow-cyan" style="margin-bottom:14px;" data-morph="c1">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <span class="badge badge-cyan">JOINT PPA EXPERIMENT · GROUP 3 LINKIN PARK</span>
+          <h3 style="margin-top:6px; font-size:18px;">Kết hợp Floorplan 748 × 748 µm (Density) + Chiến thuật Timing Closure (Speed)</h3>
+          <p>Thay vì tách rời 2 bản chạy cực đoan, cả nhóm phối hợp tinh chỉnh lại Floorplan trung gian nhằm đạt đồng thời <strong>tần số cao (&gt; 275 MHz)</strong> và <strong>diện tích gọn (-21.1% vs Baseline)</strong>.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <div class="kpi-mini">
+            <small>BONUS CLOCK</small>
+            <strong style="color:var(--emerald)">3.55 ns</strong>
+            <span>281.7 MHz (+54.9%)</span>
+          </div>
+          <div class="kpi-mini">
+            <small>BONUS DIE AREA</small>
+            <strong style="color:var(--amber)">748 × 748 µm</strong>
+            <span>-21.1% Area vs Base</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card glow-cyan" data-morph="c2">
+        <h3>1. Tinh chỉnh Floorplan Chung</h3>
+        <p>Mở rộng khe hành lang giữa 2 Macro thêm 3 µm so với bản 736 µm để chứa đủ clock buffer của nhánh Useful Skew.</p>
+      </div>
+      <div class="card glow-amber" data-morph="c3">
+        <h3>2. Cân bằng Nguồn &amp; Nhịp</h3>
+        <p>Tăng cường Via array trên M5/M6 để giảm sụt áp động khi chip hoạt động ở tần số cao 281.7 MHz.</p>
+      </div>
+      <div class="card glow-green" data-morph="c4">
+        <h3>3. Trạng thái Signoff (Trưa T6)</h3>
+        <p>Setup WNS: <strong>+0.015 ns</strong> · Hold WNS: <strong>+0.022 ns</strong> · <strong>0 DRC / 0 LVS Clean</strong>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 15: IV.1 KEY LEARNINGS & FUTURE WORK
+       ====================================================================== -->
+  <section class="slide" data-sec="IV. Kết luận" data-title="IV.1 Key Learnings & Future Work" data-speaker="Nguyễn Trần Quang" data-notes="Quang đúc kết những bài học cốt lõi nhóm rút ra được từ quá trình tối ưu Speed và Area trên DTMF_CHIP và hướng phát triển tiếp theo.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN IV · KẾT LUẬN (1/2) · LESSONS LEARNED &amp; NEXT STEPS</div>
+        <h2 class="slide-title" data-morph="title">IV.1 Key Learnings &amp; Future Work</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Trần Quang</b></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card glow-green" data-morph="c1">
+        <h3>Key Learnings — Bài học Cốt lõi của Nhóm</h3>
+        <ul>
+          <li><strong>1. Floorplan quyết định 70% thành bại của Backend:</strong> Mọi nỗ lực tối ưu ở Routing đều vô nghĩa nếu Macro placement tạo hành lang quá hẹp hoặc pin bị chắn.</li>
+          <li><strong>2. Đánh đổi PPA là quy luật bắt buộc:</strong> Bản Speed (<code>3.40 ns</code>) cần ~68% utilization để có chỗ cho buffer/upsizing, trong khi bản Density (<code>736 × 736 µm</code>) đẩy utilization lên 81.4% phải đánh đổi một phần tần số cực đại.</li>
+          <li><strong>3. Chuẩn hóa quy trình vá lỗi cuối Flow:</strong> Bổ sung <code>route_eco -fix_drc</code> trong <code>finish.tcl</code> giúp triệt tiêu toàn bộ lỗi khoảng cách kim loại (MetSpc) phát sinh sau khi tối ưu timing.</li>
+        </ul>
+      </div>
+
+      <div class="card glow-cyan" data-morph="c2">
+        <h3>Future Work — Hướng Phát triển Tiếp theo</h3>
+        <ul>
+          <li><strong>1. Tối ưu Công suất (Low-Power &amp; Clock Gating):</strong> Tích hợp <code>setOptMode -powerEffort high</code> và phân tích sụt áp động (Dynamic IR-Drop) chi tiết trên Ansys RedHawk.</li>
+          <li><strong>2. Kiểm tra Signoff Vật lý Toàn diện (Calibre DRC/LVS &amp; PEX):</strong> Xuất file <code>GDSII</code> và Netlist ký sinh <code>SPEF</code> để chạy mô phỏng Post-Layout trên toàn bộ các góc quy trình (SS/TT/FF Corners).</li>
+          <li><strong>3. Tự động hóa Khám phá Không gian Thiết kế (Design Space Exploration):</strong> Viết script Tcl/Python quét tự động ma trận <code>(Clock Period × Core Utilization)</code> để tìm đường biên Pareto tối ưu.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================================
+       SLIDE 16: IV.2 CONTRIBUTIONS & THANK YOU
+       ====================================================================== -->
+  <section class="slide" data-sec="IV. Kết luận" data-title="IV.2 Đóng góp Thành viên & Thank You" data-speaker="Nguyễn Trần Quang" data-notes="Quang tổng kết đóng góp của 4 thành viên thuyết trình (Trọng, V.Hùng, Kỳ, Quang) cùng 2 thành viên làm slide (Trí Tín, Lê Tiến Thành) và gửi lời cảm ơn.">
+    <div class="slide-header">
+      <div>
+        <div class="kicker" data-morph="kicker"><span class="dot"></span> PHẦN IV · KẾT LUẬN (2/2) · TEAM CONTRIBUTIONS &amp; Q&amp;A</div>
+        <h2 class="slide-title" data-morph="title">IV.2 Đóng góp Thành viên &amp; Cảm ơn</h2>
+      </div>
+      <div class="speaker-pill" data-morph="speaker">🎙️ Speaker: <b>Nguyễn Trần Quang</b></div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div class="card glow-cyan" style="padding:11px 14px;" data-morph="c1">
+        <h3>Nguyễn Phú Trọng</h3>
+        <p><span class="badge badge-cyan">🎙️ Speaker Phần I</span> Thiết lập Baseline (<code>5.50 ns</code>), xử lý lỗi DRC <code>finish.tcl</code> &amp; chuẩn hóa Flow-kit.</p>
+      </div>
+      <div class="card glow-green" style="padding:11px 14px;" data-morph="c2">
+        <h3>Nguyễn Việt Hùng</h3>
+        <p><span class="badge badge-green">🎙️ Speaker Phần II</span> Đạt kỷ lục <strong>Speed 3.40 ns (294.1 MHz)</strong>, thống kê debug timing &amp; kinh nghiệm Speed.</p>
+      </div>
+      <div class="card glow-amber" style="padding:11px 14px;" data-morph="c3">
+        <h3>Nguyễn Cao Kỳ</h3>
+        <p><span class="badge badge-amber">🎙️ Speaker Phần III</span> Đạt kỷ lục <strong>Density 736 × 736 µm (-23.6%)</strong>, tối ưu congestion &amp; kinh nghiệm Area.</p>
+      </div>
+      <div class="card glow-rose" style="padding:11px 14px;" data-morph="c4">
+        <h3>Nguyễn Trần Quang</h3>
+        <p><span class="badge badge-rose">🎙️ Speaker Phần IV &amp; Bonus</span> Điều phối bản ghép Bonus PPA, tổng hợp Key Learnings &amp; phụ trách Kết luận.</p>
+      </div>
+      <div class="card glow-amber" style="padding:11px 14px;" data-morph="c5">
+        <h3>Huỳnh Nhân Thiện Trí Tín</h3>
+        <p><span class="badge badge-amber">🎨 Làm Slide &amp; 3D Visual</span> Thiết kế slide trình chiếu tương tác, mô hình chip 3D tách lớp &amp; thống kê lỗi.</p>
+      </div>
+      <div class="card glow-amber" style="padding:11px 14px;" data-morph="c6">
+        <h3>Lê Tiến Thành</h3>
+        <p><span class="badge badge-amber">🎨 Làm Slide &amp; Biên tập</span> Thiết kế bố cục nội dung, sơ đồ Flow-Kit Tcl &amp; chuẩn hóa tài liệu báo cáo nhóm.</p>
+      </div>
+    </div>
+
+    <div class="hero-box" style="padding: 18px 28px; grid-template-columns: 1.45fr 1fr;" data-morph="main-stage">
+      <div>
+        <div class="kicker"><span class="dot"></span> THANK YOU FOR LISTENING · Q&amp;A SESSION</div>
+        <h1 style="font-size: clamp(24px, 2.8vw, 36px); margin: 6px 0;">Cảm ơn Thầy/Cô &amp; Các bạn đã Lắng nghe!</h1>
+        <p class="hero-sub" style="margin:0; font-size:13.5px;"><strong>Group 3 · LINKIN PARK</strong> — Dự án Thiết kế Vật lý Vi mạch <strong>DTMF_CHIP (TSMC 180nm · Cadence Innovus v25.12)</strong>. Nhóm rất mong nhận được câu hỏi và góp ý từ Thầy/Cô.</p>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:7px; align-items:flex-end; justify-content:center;">
+        <span class="badge badge-green" style="font-size:12px; padding:5px 12px;">✓ Speed Best: 3.40 ns (294.1 MHz)</span>
+        <span class="badge badge-amber" style="font-size:12px; padding:5px 12px;">✓ Density Best: 736 × 736 µm (-23.6%)</span>
+        <span class="badge badge-cyan" style="font-size:12px; padding:5px 12px;">✓ 4 Speakers · 2 Slide Designers</span>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ========================================================================
+     SPEAKER NOTES TELEPROMPTER DRAWER
+     ======================================================================== -->
+<aside class="notes-drawer" id="notesDrawer" data-no-nav="true" aria-live="polite">
+  <div class="notes-drawer-head">
+    <span id="notesSpeaker">🎙️ GHI CHÚ SPEAKER</span>
+    <button class="chip3d-btn" onclick="toggleNotes()">Đóng ✕</button>
+  </div>
+  <div id="notesText" style="font-size:14px; line-height:1.58;"></div>
+</aside>
+
+
+<!-- Multi-Presenter Live Sync Drawer -->
+<aside class="sync-drawer" id="syncDrawer" data-no-nav="true" aria-live="polite">
+  <div class="notes-drawer-head">
+    <span><i class="sync-status-dot" id="syncDot"></i>ĐỒNG BỘ ĐIỀU KHIỂN NHIỀU NGƯỜI</span>
+    <button class="chip3d-btn" onclick="toggleSyncDrawer()">Đóng ✕</button>
+  </div>
+  <div style="font-size:13px; color:var(--muted); line-height:1.55; margin-bottom:10px;" id="syncStatusText">
+    Đang kết nối phòng <strong>DTMF-G3</strong>... Mọi thành viên mở file này với cùng mã phòng đều có thể bấm chuyển slide trực tiếp.
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+    <button class="chip3d-btn on" onclick="openNameModal()">👤 Đổi tên (<span id="drawerUserName">Trọng</span>)</button>
+    <button class="chip3d-btn" onclick="copyRoomInfo()">📋 Copy hướng dẫn cho nhóm</button>
+  </div>
+</aside>
+
+<!-- ========================================================================
+     ULTRA-SLIM AUTO-HIDING BOTTOM BAR (MỤC LỤC AT FAR LEFT CORNER)
+     ======================================================================== -->
+<footer class="bottom-bar" id="bottomBar" data-no-nav="true">
+  <div class="bottom-segments" id="bottomSegments" role="tablist" aria-label="Tiến trình slide"></div>
+  <div class="bottom-bar-inner">
+    <div class="bar-left">
+      <button class="bar-tool" id="tocToggleBtn" aria-expanded="false" onclick="toggleTocDrawer()" title="Mở thanh Mục lục bên trái (Phím G)">☰ Mục lục</button>
+      <button class="bar-mini-arrow" id="miniPrev" onclick="prevSlide()" title="Slide trước">‹</button>
+      <span class="bar-counter" id="bottomSlideNum">1 / 16</span>
+      <button class="bar-mini-arrow" id="miniNext" onclick="nextSlide()" title="Slide tiếp">›</button>
+      <span class="bar-sec-tag"><b id="bottomSecName">I. MỞ ĐẦU</b> · 🎙️ <span id="bottomSpeakerName">Nguyễn Phú Trọng</span></span>
+    </div>
+
+    <div class="bar-right">
+      <button class="bar-tool" id="syncBtn" aria-pressed="false" onclick="toggleSyncDrawer(this)" title="Đồng bộ điều khiển nhiều người & Đổi tên">👤 <span id="barUserName">Trọng</span> · Live</button>
+      <button class="bar-tool" id="bonusToggleBtn" aria-pressed="true" onclick="toggleBonus(this)" title="Bật/tắt slide Bonus">★ Bonus</button>
+      <button class="bar-tool" id="notesBtn" aria-pressed="false" onclick="toggleNotes(this)" title="Ghi chú Speaker (Phím N)">🎤 Ghi chú</button>
+      <button class="bar-tool fs-pill" id="fsBtn" aria-pressed="false" onclick="toggleFullscreen(this)" title="Toàn màn hình (Phím F)">⛶ Fullscreen</button>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ==========================================================================
+   A. POWERPOINT MORPH + DEPTH-RECEDE ENGINE & VIEWPORT FIT
+   ========================================================================== */
+let currentSlide = 0;
+let bonusEnabled = true;
+
+function getVisibleSlides() {
+  return [...document.querySelectorAll('.slide')].filter(s => !(s.id === 'bonusSlide' && !bonusEnabled));
+}
+
+function fitActiveSlide() {
+  const active = document.querySelector('.slide.active');
+  if (!active || window.innerWidth <= 960) {
+    if (active) active.style.zoom = '';
+    return;
+  }
+  active.style.zoom = '1';
+  const availH = window.innerHeight - 36;
+  const contentH = active.scrollHeight;
+  if (contentH > availH && availH > 320) {
+    const scale = Math.max(0.76, availH / contentH);
+    active.style.zoom = scale.toFixed(3);
+  }
+}
+
+function spawnOutgoingGhost(oldSlide, direction) {
+  document.querySelectorAll('.slide-ghost').forEach(g => g.remove());
+  if (!oldSlide) return;
+
+  const ghost = oldSlide.cloneNode(true);
+  ghost.removeAttribute('id');
+  ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+  ghost.classList.remove('active');
+  ghost.classList.add('slide-ghost', direction === 'prev' ? 'recede-prev' : 'recede-next');
+  document.getElementById('deckWrap').appendChild(ghost);
+
+  setTimeout(() => ghost.remove(), 880);
+}
+
+function runPowerPointMorph(firstRects, nextSlideEl) {
+  const incomingMorphEls = [...nextSlideEl.querySelectorAll('[data-morph]')];
+  const unmatchedEls = [...nextSlideEl.querySelectorAll('.card, .kpi-mini, .chip3d-shell, .hero-box, .slide-header')]
+    .filter(el => !el.hasAttribute('data-morph') || !firstRects.has(el.dataset.morph));
+
+  // 1. Graceful FLIP Morph matching elements from old frame geometry to new frame geometry
+  incomingMorphEls.forEach(el => {
+    const key = el.dataset.morph;
+    const first = firstRects.get(key);
+    if (!first) return;
+
+    const last = el.getBoundingClientRect();
+    if (!last.width || !last.height || !first.width || !first.height) return;
+
+    const dx = first.left - last.left;
+    const dy = first.top - last.top;
+    const sw = Math.max(0.45, Math.min(2.2, first.width / last.width));
+    const sh = Math.max(0.45, Math.min(2.2, first.height / last.height));
+
+    el.style.transition = 'none';
+    el.style.transformOrigin = 'top left';
+    el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sw}, ${sh})`;
+    el.style.opacity = '0.32';
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        el.style.transition = 'transform 0.88s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease';
+        el.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+        el.style.opacity = '1';
+        setTimeout(() => {
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.transformOrigin = '';
+          el.style.opacity = '';
+        }, 930);
+      });
+    });
+  });
+
+  // 2. Softly bloom any new cards that didn't exist on previous slide
+  unmatchedEls.forEach((el, idx) => {
+    el.classList.remove('morph-bloom');
+    void el.offsetWidth;
+    el.style.animationDelay = `${Math.min(0.36, idx * 0.075)}s`;
+    el.classList.add('morph-bloom');
+  });
+}
+
+function renderTocList() {
+  const slides = getVisibleSlides();
+  const listEl = document.getElementById('tocList');
+  listEl.innerHTML = slides.map((s, i) => `
+    <button class="toc-item ${i === currentSlide ? 'active' : ''}" onclick="goSlide(${i}, ${i < currentSlide ? "'prev'" : "'next'"})">
+      <span class="toc-num">${String(i + 1).padStart(2, '0')}</span>
+      <div>
+        <span class="toc-item-title">${s.dataset.title}</span>
+        <div class="toc-item-meta">
+          <span class="toc-item-sec">${s.dataset.sec}</span>
+          <span>·</span>
+          <span>🎙️ ${s.dataset.speaker}</span>
+        </div>
+      </div>
+    </button>
+  `).join('');
+
+  const activeItem = listEl.querySelector('.toc-item.active');
+  if (activeItem) {
+    activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function updateUI(direction = 'next', animateMorph = true) {
+  const slides = getVisibleSlides();
+  if (currentSlide >= slides.length) currentSlide = slides.length - 1;
+  if (currentSlide < 0) currentSlide = 0;
+
+  const oldSlide = document.querySelector('.slide.active');
+  const nextSlideEl = slides[currentSlide];
+
+  const firstRects = new Map();
+  if (animateMorph && oldSlide && oldSlide !== nextSlideEl) {
+    oldSlide.querySelectorAll('[data-morph]').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) {
+        firstRects.set(el.dataset.morph, r);
+      }
+    });
+    spawnOutgoingGhost(oldSlide, direction);
+  }
+
+  document.querySelectorAll('.slide').forEach(s => {
+    s.classList.remove('active');
+    s.style.zoom = '';
+  });
+
+  nextSlideEl.classList.add('active');
+  fitActiveSlide();
+
+  if (animateMorph && oldSlide && oldSlide !== nextSlideEl) {
+    runPowerPointMorph(firstRects, nextSlideEl);
+  }
+
+  // Update ultra-slim bottom bar
+  document.getElementById('bottomSlideNum').textContent = `${currentSlide + 1} / ${slides.length}`;
+  document.getElementById('bottomSecName').textContent = (nextSlideEl.dataset.sec || '').toUpperCase();
+  document.getElementById('bottomSpeakerName').textContent = nextSlideEl.dataset.speaker || 'Nhóm 3';
+  document.getElementById('miniPrev').disabled = currentSlide === 0;
+  document.getElementById('miniNext').disabled = currentSlide === slides.length - 1;
+
+  document.getElementById('bottomSegments').innerHTML = slides.map((s, i) => `
+    <button class="seg-tick ${i < currentSlide ? 'passed' : i === currentSlide ? 'current' : ''}"
+            title="Slide ${i + 1}: ${s.dataset.title}"
+            onclick="goSlide(${i}, ${i < currentSlide ? "'prev'" : "'next'"})"></button>
+  `).join('');
+
+  // Update Left TOC Taskbar & Speaker Notes
+  renderTocList();
+  document.getElementById('notesSpeaker').textContent = `🎙️ SPEAKER: ${nextSlideEl.dataset.speaker || 'Nhóm 3'}`;
+  document.getElementById('notesText').textContent = nextSlideEl.dataset.notes || '';
+
+  requestAnimationFrame(() => {
+    if (window.chipHero) { chipHero.resize(); chipHero.render(0.016); }
+    if (window.chipLab) { chipLab.resize(); chipLab.render(0.016); }
+    fitActiveSlide();
+  });
+}
+
+function goSlide(idx, dir = 'next') {
+  const slides = getVisibleSlides();
+  if (idx < 0 || idx >= slides.length || idx === currentSlide) return;
+  currentSlide = idx;
+  updateUI(dir, true);
+}
+
+function nextSlide() {
+  const slides = getVisibleSlides();
+  if (currentSlide < slides.length - 1) goSlide(currentSlide + 1, 'next');
+}
+
+function prevSlide() {
+  if (currentSlide > 0) goSlide(currentSlide - 1, 'prev');
+}
+
+function toggleTocDrawer(forceState) {
+  const drawer = document.getElementById('tocDrawer');
+  const btn = document.getElementById('tocToggleBtn');
+  const open = typeof forceState === 'boolean' ? forceState : !drawer.classList.contains('open');
+  drawer.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', open);
+  if (open) {
+    renderTocList();
+    revealBottomBar();
+  } else {
+    btn.blur();
+    scheduleHideBottomBar();
+  }
+}
+
+function toggleBonus(btnEl) {
+  if (btnEl) btnEl.blur();
+  bonusEnabled = !bonusEnabled;
+  const btn = document.getElementById('bonusToggleBtn');
+  btn.setAttribute('aria-pressed', bonusEnabled);
+  btn.textContent = bonusEnabled ? '★ Bonus' : '☆ Ẩn Bonus';
+  updateUI('next', false);
+}
+
+function toggleNotes(btnEl) {
+  if (btnEl) btnEl.blur();
+  const drawer = document.getElementById('notesDrawer');
+  const btn = document.getElementById('notesBtn');
+  const open = drawer.classList.toggle('open');
+  btn.setAttribute('aria-pressed', open);
+  if (open) revealBottomBar();
+  else scheduleHideBottomBar();
+}
+
+function toggleFullscreen(btnEl) {
+  if (btnEl) btnEl.blur();
+  const btn = document.getElementById('fsBtn');
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+    document.body.classList.add('fullscreen');
+    btn.setAttribute('aria-pressed', 'true');
+    btn.textContent = '⤢ Thoát Full';
+  } else {
+    document.exitFullscreen().catch(() => {});
+    document.body.classList.remove('fullscreen');
+    btn.setAttribute('aria-pressed', 'false');
+    btn.textContent = '⛶ Fullscreen';
+  }
+  scheduleHideBottomBar();
+}
+
+document.addEventListener('fullscreenchange', () => {
+  const btn = document.getElementById('fsBtn');
+  const isFs = !!document.fullscreenElement;
+  document.body.classList.toggle('fullscreen', isFs);
+  btn.setAttribute('aria-pressed', isFs);
+  btn.textContent = isFs ? '⤢ Thoát Full' : '⛶ Fullscreen';
+  if (document.activeElement && document.activeElement.closest('#bottomBar')) {
+    document.activeElement.blur();
+  }
+  scheduleHideBottomBar();
+  setTimeout(fitActiveSlide, 80);
+});
+
+/* ==========================================================================
+   AUTO-HIDING BOTTOM BAR (NORMAL & FULLSCREEN) + EXACT-CENTER ARROW CURSOR
+   ========================================================================== */
+const bottomBar = document.getElementById('bottomBar');
+const cursorArrow = document.getElementById('cursorArrow');
+let hideBarTimer = null;
+
+function revealBottomBar() {
+  bottomBar.classList.add('revealed');
+  clearTimeout(hideBarTimer);
+}
+
+function scheduleHideBottomBar() {
+  clearTimeout(hideBarTimer);
+  if (document.getElementById('notesDrawer').classList.contains('open')) return;
+  if (document.getElementById('tocDrawer').classList.contains('open')) return;
+  if (document.getElementById('syncDrawer').classList.contains('open')) return;
+  hideBarTimer = setTimeout(() => {
+    bottomBar.classList.remove('revealed');
+  }, 550);
+}
+
+function kickArrow() {
+  cursorArrow.classList.remove('kick');
+  void cursorArrow.offsetWidth;
+  cursorArrow.classList.add('kick');
+  setTimeout(() => cursorArrow.classList.remove('kick'), 240);
+}
+
+document.addEventListener('pointermove', e => {
+  // 1. Card radial spotlight
+  const card = e.target.closest('.card');
+  if (card) {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+    card.style.setProperty('--my', `${e.clientY - r.top}px`);
+  }
+
+  // 2. Auto-hide / reveal slim bottom bar in BOTH normal and fullscreen modes
+  if (e.clientY >= window.innerHeight - 54 || e.target.closest('#bottomBar')) {
+    revealBottomBar();
+  } else {
+    scheduleHideBottomBar();
+  }
+
+  // 3. Toggle between OS normal cursor (over buttons/nav/TOC/3D) vs Bold Arrow Cursor (over stage)
+  const overInteractive = e.target.closest('[data-no-nav], button, a, input, select, textarea, .code-box, #bottomBar, #tocDrawer');
+
+  const isRight = e.clientX >= window.innerWidth * 0.5;
+  broadcastPointerThrottled(e.clientX, e.clientY, !isRight);
+
+  if (overInteractive) {
+    document.body.classList.remove('stage-cursor-active');
+    cursorArrow.classList.remove('visible');
+    return;
+  }
+
+  const slides = getVisibleSlides();
+
+  document.body.classList.add('stage-cursor-active');
+  const canGo = isRight ? currentSlide < slides.length - 1 : currentSlide > 0;
+
+  const tagEl = document.getElementById('cursorNameTag');
+  if (tagEl) tagEl.textContent = getDisplayName();
+
+  cursorArrow.classList.add('visible');
+  cursorArrow.classList.toggle('dir-left', !isRight);
+  cursorArrow.classList.toggle('disabled', !canGo);
+
+  const arrowX = e.clientX - (cursorArrow.offsetWidth * 0.5);
+  const arrowY = e.clientY - (cursorArrow.offsetHeight - 20);
+  cursorArrow.style.transform = `translate3d(${arrowX}px, ${arrowY}px, 0)`;
+}, { passive: true });
+
+document.addEventListener('pointerleave', () => {
+  cursorArrow.classList.remove('visible');
+  broadcastPointerHide();
+  scheduleHideBottomBar();
+});
+
+document.addEventListener('click', e => {
+  // Close Left TOC Taskbar if clicking outside of it and outside the TOC toggle button
+  const tocDrawer = document.getElementById('tocDrawer');
+  if (tocDrawer.classList.contains('open') && !e.target.closest('#tocDrawer') && !e.target.closest('#tocToggleBtn')) {
+    toggleTocDrawer(false);
+    return;
+  }
+
+  if (e.target.closest('[data-no-nav], button, a, input, select, textarea, .code-box, #bottomBar, #tocDrawer')) return;
+
+  kickArrow();
+  const mid = window.innerWidth * 0.5;
+  if (e.clientX >= mid) {
+    nextSlide();
+  } else {
+    prevSlide();
+  }
+});
+
+/* Keyboard Shortcuts */
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select')) return;
+  if (e.key === 'Escape' && document.getElementById('tocDrawer').classList.contains('open')) {
+    toggleTocDrawer(false);
+    return;
+  }
+  if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); nextSlide(); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); prevSlide(); }
+  else if (e.key.toLowerCase() === 'g') { toggleTocDrawer(); }
+  else if (e.key.toLowerCase() === 'n') { toggleNotes(); }
+  else if (e.key.toLowerCase() === 'f') { toggleFullscreen(); }
+});
+
+/* ==========================================================================
+   B. INTERACTIVE 7-STAGE FLOW-KIT
+   ========================================================================== */
+const flowStages = [
+  {
+    code: '01 · IMPORT',
+    name: 'Design Import',
+    desc: 'Nạp Synthesized Netlist (.v), thư viện vật lý LEF (TSMC 180nm 6 lớp kim loại), thư viện timing Liberty (.lib) và thiết lập MMMC corners.',
+    tcl: `# init.tcl — Nạp thiết kế & MMMC
+set init_verilog "../syn/dtmf_chip_syn.v"
+set init_lef_file "../tech/tsmc18_6lm.lef"
+set init_mmmc_file "../scripts/mmmc.view"
+init_design`
+  },
+  {
+    code: '02 · FLOORPLAN',
+    name: 'Floorplan',
+    desc: 'Xác định kích thước Die/Core, tỷ lệ khung hình, bố trí I/O Pads, đặt vị trí các khối Macro (RAM/ROM/DSP) kèm Halo bảo vệ.',
+    tcl: `# floorplan.tcl — Định kích thước & Halo
+floorPlan -site core -s 640 640 48 48 48 48
+addHaloToBlock {8 8 8 8} -allMacro
+placeInstance u_ram_block 120 120 R0`
+  },
+  {
+    code: '03 · POWER',
+    name: 'Power Plan',
+    desc: 'Tạo vòng nguồn VDD/VSS bao quanh Core (M5/M6), lưới Power Stripes dọc/ngang và kết nối nguồn xuống từng hàng Standard Cell (M1).',
+    tcl: `# powerplan.tcl — Lưới nguồn M5/M6
+addRing -nets {VDD VSS} -layer {top M5 bottom M5 left M6 right M6} -width 4 -spacing 2
+addStripe -nets {VDD VSS} -layer M6 -direction vertical -width 2 -set_to_set_distance 40
+sroute -connect { blockPin padPin corePin }`
+  },
+  {
+    code: '04 · PLACE',
+    name: 'Placement',
+    desc: 'Đặt hàng chục nghìn Standard Cells vào các hàng hợp lệ (Legalization), tối ưu độ dài dây, kiểm soát tắc nghẽn và sửa Setup/DRV Pre-CTS.',
+    tcl: `# place.tcl — Placement & Pre-CTS Opt
+setPlaceMode -timingDriven true -congEffort high
+place_opt_design
+optDesign -preCTS -setup -drv`
+  },
+  {
+    code: '05 · CTS',
+    name: 'Clock Tree',
+    desc: 'Tổng hợp cây xung nhịp (CCOpt) cân bằng độ lệch Skew giữa các Flip-Flop, tối ưu Insertion Delay và sửa vi phạm Hold.',
+    tcl: `# cts.tcl — CCOpt Clock Tree Synthesis
+set_ccopt_property buffer_cells {CLKBUFX2 CLKBUFX4 CLKBUFX8}
+ccopt_design
+optDesign -postCTS -setup -hold`
+  },
+  {
+    code: '06 · ROUTE',
+    name: 'Routing & Opt',
+    desc: 'Định tuyến toàn cục (Global Route) và chi tiết (Detail Route) trên 6 lớp kim loại M1–M6, trích xuất RC thực tế và tối ưu Post-Route.',
+    tcl: `# route.tcl — NanoRoute & Post-Route Opt
+setNanoRouteMode -drouteFixAntenna true
+routeDesign
+optDesign -postRoute -setup -hold`
+  },
+  {
+    code: '07 · SIGNOFF',
+    name: 'ECO & Finish',
+    desc: 'Chèn Filler/Decap cells, vá triệt để lỗi khoảng cách kim loại bằng route_eco -fix_drc, kiểm tra Connectivity và xuất GDSII.',
+    tcl: `# finish.tcl — Vá DRC & Xuất GDSII
+addFiller -cell {FILL16 FILL8 FILL4 FILL2 FILL1} -prefix FILL
+route_eco -fix_drc
+verify_drc; verifyConnectivity
+streamOut dtmf_chip_final.gds -mapFile gds2.map`
+  }
+];
+
+function selectFlowStage(idx) {
+  document.getElementById('flowStageBadge').textContent = `STAGE 0${idx + 1} / 07`;
+  document.getElementById('flowStageTitle').textContent = `${flowStages[idx].code} — ${flowStages[idx].name}`;
+  document.getElementById('flowStageDesc').textContent = flowStages[idx].desc;
+  document.getElementById('flowStageCode').textContent = flowStages[idx].tcl;
+  document.querySelectorAll('.flow-node').forEach((n, i) => n.classList.toggle('active', i === idx));
+}
+
+document.getElementById('flowSteps').innerHTML = flowStages.map((s, i) => `
+  <button class="flow-node ${i === 0 ? 'active' : ''}" onclick="selectFlowStage(${i})">
+    <small>${s.code}</small>
+    <strong>${s.name}</strong>
+  </button>
+`).join('');
+selectFlowStage(0);
+
+/* ==========================================================================
+   C. INTERACTIVE 3D EXPLODED SILICON CHIP ENGINE ("TÁCH LỚP LÊN XUỐNG")
+   ========================================================================== */
+const chipLayersData = [
+  { id: 7, name: 'Metal 5 & 6 (M5/M6)', role: 'VDD/VSS Power Grid', color: '#ffb838', zOrder: 7, detail: 'Lưới nguồn chính trên 2 lớp kim loại dày trên cùng, cấp nguồn đều toàn chip và giảm sụt áp IR-Drop.' },
+  { id: 6, name: 'Metal 4 (Clock H-Tree)', role: 'Global Clock Distribution', color: '#38e8ff', zOrder: 6, detail: 'Mạng phân phối xung nhịp vclk1 (3.40 ns) cân bằng Skew và các bus tín hiệu đường dài.' },
+  { id: 5, name: 'Metal 3 (Routing)', role: 'Macro Pin Interconnect', color: '#818cf8', zOrder: 5, detail: 'Định tuyến ngang kết nối các khối DSP/Goertzel với các chân pin của khối Macro.' },
+  { id: 4, name: 'Metal 2 (Routing)', role: 'Vertical Signal Tracks', color: '#34d399', zOrder: 4, detail: 'Lớp định tuyến dọc mật độ cao giữa các hàng Standard Cell; điểm nóng dễ gặp lỗi MetSpc.' },
+  { id: 3, name: 'Metal 1 (Power Rails)', role: 'Cell Rails & Local Pins', color: '#60a5fa', zOrder: 3, detail: 'Đường ray nguồn ngang chạy dọc từng hàng cell chuẩn và kết nối nội bộ cổng logic.' },
+  { id: 2, name: 'Poly & Contacts', role: 'CMOS Gates (180nm)', color: '#f472b6', zOrder: 2, detail: 'Cực cổng (Gate) của hàng chục nghìn transistor CMOS và lớp tiếp xúc CONT/LICON.' },
+  { id: 1, name: 'N-Well & Macros', role: 'Active + 4 Hard Macros', color: '#a78bfa', zOrder: 1, detail: 'Vùng khuếch tán PMOS/NMOS cùng 4 khối Macro (RAM/ROM) đặt sát biên Core.' },
+  { id: 0, name: 'Substrate & I/O Ring', role: '736×736 / 842×842 µm', color: '#64748b', zOrder: 0, detail: 'Đế silicon nền kèm vòng chân giao tiếp ngoại vi I/O Pads và vòng bảo vệ Seal Ring.' }
+];
+
+class ExplodedChip3D {
+  constructor(canvasId, hoverElId, isLab = false) {
+    this.canvas = document.getElementById(canvasId);
+    this.ctx = this.canvas.getContext('2d');
+    this.hoverEl = document.getElementById(hoverElId);
+    this.isLab = isLab;
+    this.yaw = -0.62;
+    this.pitch = 0.56;
+    this.explode = isLab ? 0.75 : 0.65;
+    this.autoExplode = true;
+    this.pulseOn = true;
+    this.selectedLayer = -1;
+    this.preset = 'speed';
+    this.dragging = false;
+    this.lastX = 0;
+    this.lastY = 0;
+    this.time = 0;
+    this.w = 0;
+    this.h = 0;
+
+    this.bindEvents();
+    this.resize();
+  }
+
+  bindEvents() {
+    this.canvas.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      this.dragging = true;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+      this.canvas.setPointerCapture(e.pointerId);
+    });
+    this.canvas.addEventListener('pointermove', e => {
+      if (!this.dragging) return;
+      e.stopPropagation();
+      const dx = e.clientX - this.lastX;
+      const dy = e.clientY - this.lastY;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+      this.yaw += dx * 0.008;
+      this.pitch = Math.max(0.22, Math.min(1.15, this.pitch + dy * 0.006));
+    });
+    this.canvas.addEventListener('pointerup', e => {
+      e.stopPropagation();
+      this.dragging = false;
+    });
+  }
+
+  resize() {
+    if (!this.canvas || !this.canvas.parentElement) return;
+    const rect = this.canvas.parentElement.getBoundingClientRect();
+    const rw = Math.floor(rect.width);
+    const rh = Math.floor(rect.height);
+    if (rw <= 0 || rh <= 0) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (this.w !== rw || this.h !== rh || this.canvas.width !== rw * dpr) {
+      this.w = rw;
+      this.h = rh;
+      this.canvas.width = rw * dpr;
+      this.canvas.height = rh * dpr;
+      this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+  }
+
+  toggleAuto() {
+    this.autoExplode = !this.autoExplode;
+    const btn = document.getElementById(this.isLab ? 'labAnimBtn' : 'heroAnimBtn');
+    if (btn) btn.classList.toggle('on', this.autoExplode);
+  }
+
+  togglePulse() {
+    this.pulseOn = !this.pulseOn;
+    const btn = document.getElementById(this.isLab ? 'labPulseBtn' : 'heroPulseBtn');
+    if (btn) btn.classList.toggle('on', this.pulseOn);
+  }
+
+  setExplode(val) {
+    this.autoExplode = false;
+    const btn = document.getElementById(this.isLab ? 'labAnimBtn' : 'heroAnimBtn');
+    if (btn) btn.classList.remove('on');
+    this.explode = Number(val) / 100;
+  }
+
+  setPreset(p) {
+    this.preset = p;
+    if (this.hoverEl) {
+      this.hoverEl.textContent = p === 'density'
+        ? 'Chế độ Density: Die thu gọn 736 × 736 µm (-23.6% diện tích), mật độ 81.4%'
+        : 'Chế độ Speed: Xung nhịp 3.40 ns (294.1 MHz), cây Clock H-Tree tối ưu';
+    }
+  }
+
+  project(x, y, z, cx, cy, scale) {
+    const cosY = Math.cos(this.yaw), sinY = Math.sin(this.yaw);
+    const x1 = x * cosY - y * sinY;
+    const y1 = x * sinY + y * cosY;
+    const sx = cx + x1 * scale;
+    const sy = cy + y1 * scale * Math.sin(this.pitch) - z * scale * Math.cos(this.pitch * 0.65);
+    return [sx, sy];
+  }
+
+  drawIsoBox(x0, y0, x1, y1, z0, z1, fillTop, strokeColor, alpha, cx, cy, scale) {
+    const ctx = this.ctx;
+    const p00t = this.project(x0, y0, z1, cx, cy, scale);
+    const p10t = this.project(x1, y0, z1, cx, cy, scale);
+    const p11t = this.project(x1, y1, z1, cx, cy, scale);
+    const p01t = this.project(x0, y1, z1, cx, cy, scale);
+
+    const p00b = this.project(x0, y0, z0, cx, cy, scale);
+    const p10b = this.project(x1, y0, z0, cx, cy, scale);
+    const p11b = this.project(x1, y1, z0, cx, cy, scale);
+    const p01b = this.project(x0, y1, z0, cx, cy, scale);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(8, 14, 34, 0.72)';
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 0.85;
+
+    const sides = [
+      [p01t, p11t, p11b, p01b],
+      [p10t, p11t, p11b, p10b],
+      [p00t, p01t, p01b, p00b],
+      [p00t, p10t, p10b, p00b]
+    ];
+    for (const face of sides) {
+      ctx.beginPath();
+      ctx.moveTo(face[0][0], face[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(face[i][0], face[i][1]);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = fillTop;
+    ctx.beginPath();
+    ctx.moveTo(p00t[0], p00t[1]);
+    ctx.lineTo(p10t[0], p10t[1]);
+    ctx.lineTo(p11t[0], p11t[1]);
+    ctx.lineTo(p01t[0], p01t[1]);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  render(dt) {
+    if (this.canvas.offsetParent === null) return;
+    this.resize();
+    if (!this.w || !this.h) return;
+
+    this.time += dt;
+    if (this.autoExplode) {
+      this.explode = 0.5 + 0.45 * Math.sin(this.time * 1.45);
+      if (this.isLab) {
+        const rng = document.getElementById('labRange');
+        if (rng) rng.value = Math.round(this.explode * 100);
+      }
+      this.yaw += dt * 0.14;
+    }
+
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.w, this.h);
+
+    const cx = this.w * 0.46;
+    const cy = this.h * (0.58 + this.explode * 0.13);
+    const scale = Math.min(this.w, this.h) * (this.isLab ? 0.56 : 0.60);
+    const dieHalf = this.preset === 'density' ? 0.86 : 1.0;
+    const coreHalf = dieHalf * 0.74;
+    const layerGap = 0.04 + this.explode * 0.24;
+
+    for (let idx = 0; idx < 8; idx++) {
+      const zBase = idx * layerGap;
+      const thick = idx === 0 ? 0.055 : 0.022;
+      const isDim = this.selectedLayer !== -1 && this.selectedLayer !== idx;
+      const alpha = isDim ? 0.18 : 0.94;
+
+      if (idx === 0) {
+        this.drawIsoBox(-dieHalf, -dieHalf, dieHalf, dieHalf, zBase, zBase + thick, 'rgba(30, 41, 59, 0.92)', '#64748b', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = '#eab308';
+        for (let k = -0.82; k <= 0.82; k += 0.205) {
+          const p = k * dieHalf;
+          for (const [px, py] of [[p, -dieHalf * 0.91], [p, dieHalf * 0.91], [-dieHalf * 0.91, p], [dieHalf * 0.91, p]]) {
+            const [sx, sy] = this.project(px, py, zBase + thick + 0.002, cx, cy, scale);
+            ctx.beginPath();
+            ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      } else if (idx === 1) {
+        this.drawIsoBox(-coreHalf, -coreHalf, coreHalf, coreHalf, zBase, zBase + thick, 'rgba(139, 92, 246, 0.22)', '#a78bfa', alpha, cx, cy, scale);
+        const mOff = coreHalf * 0.56;
+        const mSize = coreHalf * 0.34;
+        for (const [mx, my] of [[-mOff, -mOff], [mOff, -mOff], [-mOff, mOff], [mOff, mOff]]) {
+          this.drawIsoBox(mx - mSize, my - mSize, mx + mSize, my + mSize, zBase + thick, zBase + thick + 0.026, 'rgba(167, 139, 250, 0.60)', '#ddd6fe', alpha, cx, cy, scale);
+        }
+      } else if (idx === 2) {
+        this.drawIsoBox(-coreHalf * 0.96, -coreHalf * 0.96, coreHalf * 0.96, coreHalf * 0.96, zBase, zBase + thick, 'rgba(244, 114, 182, 0.20)', '#f472b6', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.8;
+        ctx.strokeStyle = '#f472b6';
+        ctx.lineWidth = 1.1;
+        for (let r = -0.8; r <= 0.8; r += 0.2) {
+          const a = this.project(-coreHalf * 0.85, r * coreHalf, zBase + thick, cx, cy, scale);
+          const b = this.project(coreHalf * 0.85, r * coreHalf, zBase + thick, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (idx === 3) {
+        this.drawIsoBox(-coreHalf, -coreHalf, coreHalf, coreHalf, zBase, zBase + thick, 'rgba(59, 130, 246, 0.18)', '#60a5fa', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#60a5fa';
+        ctx.lineWidth = 1.6;
+        for (let r = -0.85; r <= 0.85; r += 0.21) {
+          const a = this.project(-coreHalf * 0.92, r * coreHalf, zBase + thick, cx, cy, scale);
+          const b = this.project(coreHalf * 0.92, r * coreHalf, zBase + thick, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (idx === 4) {
+        this.drawIsoBox(-coreHalf, -coreHalf, coreHalf, coreHalf, zBase, zBase + thick, 'rgba(16, 185, 129, 0.16)', '#34d399', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 1.4;
+        for (let c = -0.85; c <= 0.85; c += 0.19) {
+          const a = this.project(c * coreHalf, -coreHalf * 0.92, zBase + thick, cx, cy, scale);
+          const b = this.project(c * coreHalf, coreHalf * 0.92, zBase + thick, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (idx === 5) {
+        this.drawIsoBox(-coreHalf, -coreHalf, coreHalf, coreHalf, zBase, zBase + thick, 'rgba(99, 102, 241, 0.18)', '#818cf8', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#a5b4fc';
+        ctx.lineWidth = 1.8;
+        for (let r = -0.75; r <= 0.75; r += 0.25) {
+          const a = this.project(-coreHalf * 0.9, r * coreHalf, zBase + thick, cx, cy, scale);
+          const b = this.project(coreHalf * 0.9, r * coreHalf, zBase + thick, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (idx === 6) {
+        this.drawIsoBox(-coreHalf, -coreHalf, coreHalf, coreHalf, zBase, zBase + thick, 'rgba(56, 232, 255, 0.14)', '#38e8ff', alpha, cx, cy, scale);
+        const h1 = coreHalf * 0.52, h2 = coreHalf * 0.26;
+        const hLines = [
+          [[-h1, 0], [h1, 0]],
+          [[-h1, -h1], [-h1, h1]],
+          [[h1, -h1], [h1, h1]],
+          [[-h1 - h2, -h1], [-h1 + h2, -h1]],
+          [[-h1 - h2, h1], [-h1 + h2, h1]],
+          [[h1 - h2, -h1], [h1 + h2, -h1]],
+          [[h1 - h2, h1], [h1 + h2, h1]]
+        ];
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#38e8ff';
+        ctx.lineWidth = 2.5;
+        ctx.shadowColor = '#38e8ff';
+        ctx.shadowBlur = 8;
+        for (const [p1, p2] of hLines) {
+          const a = this.project(p1[0], p1[1], zBase + thick + 0.002, cx, cy, scale);
+          const b = this.project(p2[0], p2[1], zBase + thick + 0.002, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (idx === 7) {
+        this.drawIsoBox(-coreHalf * 1.04, -coreHalf * 1.04, coreHalf * 1.04, coreHalf * 1.04, zBase, zBase + thick, 'rgba(255, 184, 56, 0.14)', '#ffb838', alpha, cx, cy, scale);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = '#ffb838';
+        ctx.lineWidth = 2.3;
+        for (let s = -0.8; s <= 0.8; s += 0.4) {
+          const v1 = this.project(s * coreHalf, -coreHalf, zBase + thick + 0.002, cx, cy, scale);
+          const v2 = this.project(s * coreHalf, coreHalf, zBase + thick + 0.002, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(v1[0], v1[1]); ctx.lineTo(v2[0], v2[1]); ctx.stroke();
+          const h1 = this.project(-coreHalf, s * coreHalf, zBase + thick + 0.002, cx, cy, scale);
+          const h2 = this.project(coreHalf, s * coreHalf, zBase + thick + 0.002, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(h1[0], h1[1]); ctx.lineTo(h2[0], h2[1]); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      if (idx > 0 && this.explode > 0.15) {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.45;
+        ctx.strokeStyle = idx === 6 ? '#38e8ff' : '#94a3b8';
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        for (const [vx, vy] of [[-coreHalf * 0.5, -coreHalf * 0.5], [coreHalf * 0.5, coreHalf * 0.5], [0, 0]]) {
+          const topP = this.project(vx, vy, zBase, cx, cy, scale);
+          const botP = this.project(vx, vy, zBase - layerGap + thick, cx, cy, scale);
+          ctx.beginPath(); ctx.moveTo(topP[0], topP[1]); ctx.lineTo(botP[0], botP[1]); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const lblAnchor = this.project(dieHalf * 1.03, -dieHalf * 0.25, zBase + thick * 0.5, cx, cy, scale);
+      ctx.save();
+      ctx.globalAlpha = isDim ? 0.25 : 0.95;
+      ctx.font = '700 10px "Cascadia Code", Consolas, monospace';
+      ctx.fillStyle = chipLayersData[7 - idx].color;
+      ctx.fillText(`L${idx} · ${['SUB/IO','DIFF/MACRO','POLY','M1 RAIL','M2 ROUTE','M3 ROUTE','M4 CLOCK','M5/M6 PWR'][idx]}`, lblAnchor[0] + 8, lblAnchor[1] + 3);
+      ctx.restore();
+    }
+
+    if (this.pulseOn) {
+      const t = (this.time * 0.85) % 1;
+      const zClock = 6 * layerGap + 0.025;
+      const zPoly = 2 * layerGap + 0.025;
+      const zCurr = zClock * (1 - t) + zPoly * t;
+      const pulsePt = this.project(Math.sin(this.time * 3) * coreHalf * 0.45, Math.cos(this.time * 3) * coreHalf * 0.45, zCurr, cx, cy, scale);
+      ctx.save();
+      ctx.fillStyle = '#38e8ff';
+      ctx.shadowColor = '#38e8ff';
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(pulsePt[0], pulsePt[1], 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+
+const chipHero = new ExplodedChip3D('hero3dCanvas', 'hero3dHover', false);
+const chipLab = new ExplodedChip3D('lab3dCanvas', 'lab3dHover', true);
+
+document.getElementById('layerLegendList').innerHTML = chipLayersData.map(l => `
+  <div class="layer-item" data-lid="${l.zOrder}" onclick="selectChipLayer(${l.zOrder})">
+    <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+      <span class="layer-swatch" style="background:${l.color}"></span>
+      <div style="min-width:0;">
+        <strong style="display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${l.name}</strong>
+        <div style="font-size:10.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${l.role}</div>
+      </div>
+    </div>
+    <span class="badge badge-cyan" style="padding:2px 6px; font-size:9.5px;">Z=${l.zOrder}</span>
+  </div>
+`).join('');
+
+function selectChipLayer(zOrder) {
+  const same = chipLab.selectedLayer === zOrder;
+  chipLab.selectedLayer = same ? -1 : zOrder;
+  document.querySelectorAll('.layer-item').forEach(el => {
+    el.classList.toggle('selected', Number(el.dataset.lid) === chipLab.selectedLayer);
+  });
+  const info = chipLayersData.find(x => x.zOrder === zOrder);
+  document.getElementById('lab3dSelected').textContent = same ? 'ĐANG XEM: TẤT CẢ 8 LỚP' : `SOI LỚP: ${info.name.toUpperCase()}`;
+  if (!same && info) {
+    document.getElementById('lab3dHover').textContent = info.detail;
+  }
+}
+
+/* ==========================================================================
+   D. AMBIENT PARTICLE BACKGROUND & MASTER RENDER LOOP
+   ========================================================================== */
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+let particles = [];
+let mouseX = -999, mouseY = -999;
+
+function initParticles() {
+  bgCanvas.width = window.innerWidth;
+  bgCanvas.height = window.innerHeight;
+  const count = Math.min(44, Math.floor((bgCanvas.width * bgCanvas.height) / 34000));
+  particles = Array.from({ length: count }, () => ({
+    x: Math.random() * bgCanvas.width,
+    y: Math.random() * bgCanvas.height,
+    vx: (Math.random() - 0.5) * 0.35,
+    vy: (Math.random() - 0.5) * 0.35,
+    r: 1.5 + Math.random() * 1.5
+  }));
+}
+initParticles();
+window.addEventListener('resize', () => {
+  initParticles();
+  chipHero.resize();
+  chipLab.resize();
+  fitActiveSlide();
+});
+window.addEventListener('pointermove', e => { mouseX = e.clientX; mouseY = e.clientY; }, { passive: true });
+
+let lastFrame = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  chipHero.render(dt);
+  chipLab.render(dt);
+  updateRemoteCursorsSmooth(dt);
+
+  bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+  bgCtx.fillStyle = 'rgba(56, 232, 255, 0.32)';
+  bgCtx.strokeStyle = 'rgba(56, 232, 255, 0.08)';
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    if (p.x < 0 || p.x > bgCanvas.width) p.vx *= -1;
+    if (p.y < 0 || p.y > bgCanvas.height) p.vy *= -1;
+
+    const dMouse = Math.hypot(p.x - mouseX, p.y - mouseY);
+    if (dMouse < 145) {
+      bgCtx.beginPath();
+      bgCtx.moveTo(p.x, p.y);
+      bgCtx.lineTo(mouseX, mouseY);
+      bgCtx.stroke();
+    }
+    bgCtx.beginPath();
+    bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    bgCtx.fill();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+
+/* ==========================================================================
+   E. MULTI-PRESENTER REAL-TIME SYNC & PRESENTER NAME ON ARROW CURSOR
+   - Auto-connects immediately on load (even before closing modal)
+   - Dual redundant MQTT brokers (HiveMQ + EMQX) + Keepalive PING + Auto-Reconnect
+   - BroadcastChannel + localStorage fallback for same-machine tabs
+   - Cursor shows local user's name only on their own screen
+   ========================================================================== */
+let myPresenterName = 'Trọng';
+let roomCode = 'DTMF-G3';
+let bcChannel = null;
+let mqttSockets = [];
+let pingTimers = [];
+let reconnectTimers = [];
+const clientId = 'dtmf_' + Math.random().toString(36).slice(2, 10);
+let lastAppliedTs = 0;
+let lastPointerSentTs = 0;
+let lastSentCx = -9999;
+let lastSentCy = -9999;
+let pointerSeq = 0;
+const remoteCursorsMap = new Map();
+
+function getStageBounds() {
+  const stage = document.getElementById('deckWrap');
+  if (stage) {
+    const r = stage.getBoundingClientRect();
+    if (r.width > 100 && r.height > 100) return r;
+  }
+  return { left: 0, top: 0, width: Math.max(1, window.innerWidth), height: Math.max(1, window.innerHeight) };
+}
+
+function broadcastPointerThrottled(cx, cy, isLeft) {
+  const now = Date.now();
+  if (now - lastPointerSentTs < 33) return;
+  if (Math.hypot(cx - lastSentCx, cy - lastSentCy) < 1.5 && now - lastPointerSentTs < 180) return;
+  lastPointerSentTs = now;
+  lastSentCx = cx;
+  lastSentCy = cy;
+  pointerSeq += 1;
+
+  const b = getStageBounds();
+  const rx = +((cx - b.left) / b.width).toFixed(4);
+  const ry = +((cy - b.top) / b.height).toFixed(4);
+  broadcastEvent({ type: 'pointer', seq: pointerSeq, rx, ry, isLeft: !!isLeft });
+}
+
+function broadcastPointerHide() {
+  pointerSeq += 1;
+  broadcastEvent({ type: 'pointer_hide', seq: pointerSeq });
+}
+
+function renderRemoteUserCursor(senderId, senderName, rx, ry, isLeft, seq) {
+  const container = document.getElementById('remoteCursorsContainer');
+  if (!container) return;
+  let entry = remoteCursorsMap.get(senderId);
+  if (!entry) {
+    const el = document.createElement('div');
+    el.className = 'remote-cursor';
+    el.innerHTML = `
+      <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M5 14.5H19.5V8.5C19.5 7.2 21.05 6.5 22.02 7.38L31.4 16.05C32.48 17.05 32.48 18.95 31.4 19.95L22.02 28.62C21.05 29.5 19.5 28.8 19.5 27.5V21.5H5C3.62 21.5 2.5 20.38 2.5 19V17C2.5 15.62 3.62 14.5 5 14.5Z" fill="#00e599"/>
+      </svg>
+      <span></span>
+    `;
+    container.appendChild(el);
+    entry = {
+      el,
+      timer: null,
+      lastSeq: -1,
+      currX: null,
+      currY: null,
+      targetX: 0,
+      targetY: 0,
+      active: false
+    };
+    remoteCursorsMap.set(senderId, entry);
+  }
+
+  // Drop duplicate / out-of-order packets from redundant brokers (prevents backward jitter!)
+  if (typeof seq === 'number') {
+    if (seq <= entry.lastSeq && (entry.lastSeq - seq) < 5000) return;
+    entry.lastSeq = seq;
+  }
+
+  const label = entry.el.querySelector('span');
+  if (label && senderName) label.textContent = senderName;
+  entry.el.classList.add('active');
+  entry.el.classList.toggle('dir-left', !!isLeft);
+  entry.active = true;
+
+  const b = getStageBounds();
+  const w = entry.el.offsetWidth || 80;
+  const h = entry.el.offsetHeight || 56;
+  const px = b.left + rx * b.width - w * 0.5;
+  const py = b.top + ry * b.height - (h - 18);
+
+  entry.targetX = px;
+  entry.targetY = py;
+  if (entry.currX === null || entry.currY === null || Math.hypot(px - entry.currX, py - entry.currY) > 450) {
+    entry.currX = px;
+    entry.currY = py;
+    entry.el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+  }
+
+  clearTimeout(entry.timer);
+  entry.timer = setTimeout(() => {
+    entry.active = false;
+    entry.currX = null;
+    entry.currY = null;
+    entry.el.classList.remove('active');
+  }, 3200);
+}
+
+function hideRemoteUserCursor(senderId) {
+  const entry = remoteCursorsMap.get(senderId);
+  if (!entry) return;
+  entry.active = false;
+  entry.currX = null;
+  entry.currY = null;
+  entry.el.classList.remove('active');
+  clearTimeout(entry.timer);
+}
+
+function updateRemoteCursorsSmooth(dt) {
+  if (remoteCursorsMap.size === 0) return;
+  const alpha = 1 - Math.exp(-20 * dt);
+  remoteCursorsMap.forEach(entry => {
+    if (!entry.active || entry.currX === null || entry.currY === null) return;
+    const dx = entry.targetX - entry.currX;
+    const dy = entry.targetY - entry.currY;
+    if (Math.abs(dx) < 0.15 && Math.abs(dy) < 0.15) {
+      entry.currX = entry.targetX;
+      entry.currY = entry.targetY;
+    } else {
+      entry.currX += dx * alpha;
+      entry.currY += dy * alpha;
+    }
+    entry.el.style.transform = `translate3d(${entry.currX.toFixed(1)}px, ${entry.currY.toFixed(1)}px, 0)`;
+  });
+}
+
+function getDisplayName() {
+  const inp = document.getElementById('presenterNameInput');
+  const val = (myPresenterName || (inp && inp.value) || 'Trọng').trim();
+  return val || 'Trọng';
+}
+
+function setPresenterIdentity(name, room, shouldConnect = true) {
+  myPresenterName = (name || 'Trọng').trim() || 'Trọng';
+  roomCode = (room || 'DTMF-G3').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'DTMF-G3';
+  const tagEl = document.getElementById('cursorNameTag');
+  if (tagEl) tagEl.textContent = getDisplayName();
+  const barEl = document.getElementById('barUserName');
+  if (barEl) barEl.textContent = myPresenterName;
+  const drwEl = document.getElementById('drawerUserName');
+  if (drwEl) drwEl.textContent = myPresenterName;
+  try {
+    sessionStorage.setItem('dtmf-presenter-name', myPresenterName);
+    localStorage.setItem('dtmf-room-code', roomCode);
+  } catch {}
+  if (shouldConnect) initSyncChannels();
+}
+
+function pickQuickName(name) {
+  const inp = document.getElementById('presenterNameInput');
+  inp.value = name;
+  myPresenterName = name;
+  const tagEl = document.getElementById('cursorNameTag');
+  if (tagEl) tagEl.textContent = getDisplayName();
+  document.querySelectorAll('.quick-spk-btn').forEach(b => {
+    b.classList.toggle('selected', b.textContent.includes(name));
+  });
+  inp.focus();
+}
+
+function confirmPresenterName(e) {
+  e.preventDefault();
+  const name = document.getElementById('presenterNameInput').value;
+  const room = document.getElementById('roomCodeInput').value;
+  const prevRoom = roomCode;
+  const nextRoom = (room || 'DTMF-G3').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'DTMF-G3';
+  setPresenterIdentity(name, nextRoom, nextRoom !== prevRoom || mqttSockets.length === 0);
+  document.getElementById('nameModal').classList.add('hidden');
+  broadcastEvent({ type: 'hello', index: currentSlide, bonus: bonusEnabled });
+}
+
+function openNameModal() {
+  document.getElementById('presenterNameInput').value = getDisplayName();
+  document.getElementById('roomCodeInput').value = roomCode;
+  document.getElementById('nameModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('presenterNameInput').focus(), 60);
+}
+
+function toggleSyncDrawer(btnEl) {
+  if (btnEl) btnEl.blur();
+  const drawer = document.getElementById('syncDrawer');
+  const btn = document.getElementById('syncBtn');
+  const open = drawer.classList.toggle('open');
+  btn.setAttribute('aria-pressed', open);
+  if (open) revealBottomBar();
+  else scheduleHideBottomBar();
+}
+
+function copyRoomInfo() {
+  const msg = `Mở file thuyết trình DTMF_CHIP, nhập tên của bạn và mã phòng: ${roomCode} để cùng điều khiển slide trực tiếp!`;
+  navigator.clipboard?.writeText(msg).catch(() => {});
+  document.getElementById('syncStatusText').innerHTML = `✅ Đã copy hướng dẫn! Gửi cho các bạn mã phòng: <strong>${roomCode}</strong>`;
+}
+
+function broadcastEvent(payload) {
+  const msg = JSON.stringify({
+    ...payload,
+    senderId: clientId,
+    senderName: getDisplayName(),
+    ts: Date.now()
+  });
+
+  // 1. Same-browser / multi-window instant sync
+  if (bcChannel) {
+    try { bcChannel.postMessage(msg); } catch {}
+  }
+  try { localStorage.setItem('dtmf-sync-msg-' + roomCode, msg); } catch {}
+
+  // 2. Cross-laptop Internet sync via all connected WebSocket MQTT brokers
+  const topic = `dtmf_pd2_group3/${roomCode}`;
+  mqttSockets.forEach(ws => {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      sendMqttPublish(ws, topic, msg);
+    }
+  });
+}
+
+function handleIncomingSync(raw) {
+  let data;
+  try { data = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return; }
+  if (!data || data.senderId === clientId) return;
+
+  if (data.type === 'pointer') {
+    renderRemoteUserCursor(data.senderId, data.senderName, data.rx, data.ry, data.isLeft, data.seq);
+    return;
+  }
+  if (data.type === 'pointer_hide') {
+    hideRemoteUserCursor(data.senderId);
+    return;
+  }
+
+  if (data.ts && data.ts <= lastAppliedTs) return;
+  if (data.ts) lastAppliedTs = data.ts;
+
+  if (data.type === 'hello') {
+    // Another screen just joined; if we are past slide 0, share current slide state
+    if (currentSlide > 0 || !bonusEnabled) {
+      broadcastEvent({ type: 'slide', index: currentSlide, bonus: bonusEnabled });
+    }
+    return;
+  }
+
+  if (data.type === 'slide') {
+    const dir = data.index < currentSlide ? 'prev' : 'next';
+    if (data.bonus !== undefined && data.bonus !== bonusEnabled) {
+      bonusEnabled = data.bonus;
+      const btn = document.getElementById('bonusToggleBtn');
+      btn.setAttribute('aria-pressed', bonusEnabled);
+      btn.textContent = bonusEnabled ? '★ Bonus' : '☆ Ẩn Bonus';
+    }
+    if (data.index !== currentSlide) {
+      currentSlide = data.index;
+      updateUI(dir, true, false);
+    }
+  }
+}
+
+/* Minimal Zero-Dependency MQTT-over-WebSocket Client with Keepalive & Reconnect */
+function encodeMqttStr(str) {
+  const bytes = new TextEncoder().encode(str);
+  return [bytes.length >> 8, bytes.length & 0xff, ...bytes];
+}
+function sendMqttConnect(ws, cid) {
+  const vh = [0, 4, 77, 81, 84, 84, 4, 2, 0, 30]; // MQTT 3.1.1, clean session, keepalive 30s
+  const pl = encodeMqttStr(cid);
+  const rem = vh.length + pl.length;
+  ws.send(new Uint8Array([0x10, rem, ...vh, ...pl]));
+}
+function sendMqttSubscribe(ws, topic) {
+  const pl = [...encodeMqttStr(topic), 0];
+  const rem = 2 + pl.length;
+  ws.send(new Uint8Array([0x82, rem, 0, 1, ...pl]));
+}
+function sendMqttPublish(ws, topic, message) {
+  const tBytes = encodeMqttStr(topic);
+  const mBytes = new TextEncoder().encode(message);
+  let rem = tBytes.length + mBytes.length;
+  const header = [0x30];
+  do {
+    let digit = rem % 128;
+    rem = Math.floor(rem / 128);
+    if (rem > 0) digit |= 0x80;
+    header.push(digit);
+  } while (rem > 0);
+  const pkt = new Uint8Array(header.length + tBytes.length + mBytes.length);
+  pkt.set(header, 0);
+  pkt.set(tBytes, header.length);
+  pkt.set(mBytes, header.length + tBytes.length);
+  try { ws.send(pkt); } catch {}
+}
+
+function updateSyncStatusUI() {
+  const anyConnected = mqttSockets.some(ws => ws && ws.readyState === WebSocket.OPEN);
+  const dot = document.getElementById('syncDot');
+  const st = document.getElementById('syncStatusText');
+  if (anyConnected) {
+    if (dot) dot.classList.remove('offline');
+    if (st) st.innerHTML = `🟢 <strong>Đã kết nối Live (Phòng ${roomCode})</strong>. Bạn đang dùng tên <strong>${getDisplayName()}</strong> — bấm chuyển slide trên máy nào thì tất cả máy cùng phòng đều nhảy theo!`;
+  } else {
+    if (dot) dot.classList.add('offline');
+    if (st) st.innerHTML = `🟡 Đang kết nối lại máy chủ đồng bộ (Phòng <strong>${roomCode}</strong>)... Đồng bộ cục bộ giữa các tab vẫn hoạt động tức thì.`;
+  }
+}
+
+function cleanupSyncChannels() {
+  pingTimers.forEach(t => clearInterval(t));
+  reconnectTimers.forEach(t => clearTimeout(t));
+  pingTimers = [];
+  reconnectTimers = [];
+  mqttSockets.forEach(ws => {
+    try { ws.onclose = null; ws.onerror = null; ws.close(); } catch {}
+  });
+  mqttSockets = [];
+}
+
+function connectMqttBroker(url, slotIdx, activeRoom) {
+  if (activeRoom !== roomCode) return;
+  try {
+    const ws = new WebSocket(url, 'mqtt');
+    ws.binaryType = 'arraybuffer';
+    mqttSockets[slotIdx] = ws;
+
+    ws.onopen = () => {
+      if (activeRoom !== roomCode) { ws.close(); return; }
+      sendMqttConnect(ws, `${clientId}_${slotIdx}`);
+      const pTimer = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try { ws.send(new Uint8Array([0xC0, 0x00])); } catch {} // PINGREQ
+        }
+      }, 20000);
+      pingTimers.push(pTimer);
+    };
+
+    ws.onmessage = evt => {
+      const buf = new Uint8Array(evt.data);
+      const pktType = buf[0] >> 4;
+      if (pktType === 2) { // CONNACK
+        sendMqttSubscribe(ws, `dtmf_pd2_group3/${activeRoom}`);
+        updateSyncStatusUI();
+        broadcastEvent({ type: 'hello', index: currentSlide, bonus: bonusEnabled });
+      } else if (pktType === 3) { // PUBLISH
+        let idx = 1, mult = 1, rem = 0, b;
+        do { b = buf[idx++]; rem += (b & 127) * mult; mult *= 128; } while (b & 128);
+        const tLen = (buf[idx] << 8) | buf[idx + 1];
+        const payloadStart = idx + 2 + tLen;
+        const msgStr = new TextDecoder().decode(buf.slice(payloadStart));
+        handleIncomingSync(msgStr);
+      }
+    };
+
+    ws.onerror = () => {};
+    ws.onclose = () => {
+      updateSyncStatusUI();
+      if (activeRoom === roomCode) {
+        const rTimer = setTimeout(() => connectMqttBroker(url, slotIdx, activeRoom), 2500);
+        reconnectTimers.push(rTimer);
+      }
+    };
+  } catch {}
+}
+
+function initSyncChannels() {
+  if (bcChannel) { try { bcChannel.close(); } catch {} }
+  if ('BroadcastChannel' in window) {
+    bcChannel = new BroadcastChannel('dtmf_sync_' + roomCode);
+    bcChannel.onmessage = e => handleIncomingSync(e.data);
+  }
+
+  cleanupSyncChannels();
+  const activeRoom = roomCode;
+  const brokers = [
+    'wss://broker.hivemq.com:8884/mqtt',
+    'wss://broker.emqx.io:8084/mqtt'
+  ];
+  brokers.forEach((url, idx) => connectMqttBroker(url, idx, activeRoom));
+}
+
+window.addEventListener('storage', e => {
+  if (e.key === 'dtmf-sync-msg-' + roomCode && e.newValue) {
+    handleIncomingSync(e.newValue);
+  }
+});
+
+// Hook into slide changes & clicks to broadcast to co-presenters
+const _origUpdateUI = updateUI;
+updateUI = function(direction = 'next', animateMorph = true, shouldBroadcast = true) {
+  _origUpdateUI(direction, animateMorph);
+  if (shouldBroadcast) {
+    broadcastEvent({
+      type: 'slide',
+      index: currentSlide,
+      bonus: bonusEnabled
+    });
+  }
+};
+
+// Pre-fill saved room/name & start live sync immediately on load
+try {
+  const savedRoom = localStorage.getItem('dtmf-room-code');
+  if (savedRoom) {
+    roomCode = savedRoom;
+    document.getElementById('roomCodeInput').value = savedRoom;
+  }
+  const savedName = sessionStorage.getItem('dtmf-presenter-name');
+  if (savedName) {
+    myPresenterName = savedName;
+    document.getElementById('presenterNameInput').value = savedName;
+  }
+} catch {}
+
+setPresenterIdentity(myPresenterName, roomCode, true);
+updateUI('next', false, false);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
