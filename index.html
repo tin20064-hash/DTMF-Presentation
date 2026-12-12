@@ -1275,12 +1275,17 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Quang')">🎙️ Quang</button>
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Trí Tín')">🎨 Trí Tín</button>
       <button type="button" class="quick-spk-btn" onclick="pickQuickName('Tiến Thành')">🎨 Tiến Thành</button>
-      <button type="button" class="quick-spk-btn projector-btn" id="projectorQuickBtn" onclick="pickProjectorMode()">🖥️ Máy trình chiếu</button>
     </div>
     <form class="name-input-row" onsubmit="confirmPresenterName(event)">
       <input type="text" id="presenterNameInput" placeholder="Nhập tên bạn (VD: V. Hùng)..." maxlength="24" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPresenterName(event);}">
       <button type="button" id="enterPresentationBtn" class="name-submit-btn" onclick="confirmPresenterName(event)">Vào trình chiếu →</button>
     </form>
+    <label class="room-code-strip" style="margin-bottom:10px; cursor:pointer !important; border-color: rgba(34,230,255,0.32); background: rgba(34,230,255,0.06);">
+      <span style="display:flex; align-items:center; gap:9px; color:#e0f4ff; font-weight:700;">
+        <input type="checkbox" id="projectorModeCheckbox" onchange="setProjectorMode(this.checked)" style="width:17px; height:17px; accent-color:var(--cyan); cursor:pointer !important; margin:0;">
+        🖥️ Đây là Máy trình chiếu (chỉ hiện chuột người đúng lượt slide)
+      </span>
+    </label>
     <div class="room-code-strip">
       <span>🔗 Mã phòng đồng bộ nhóm:</span>
       <input type="text" id="roomCodeInput" value="DTMF-G3" maxlength="14" title="Tất cả thành viên nhập cùng mã phòng này để điều khiển chung">
@@ -3185,101 +3190,121 @@ function selectChipLayer(zOrder, shouldBroadcast = true) {
 }
 
 /* ==========================================================================
-   D. MICROCHIP CIRCUIT TRACES & ELECTRIC CURRENT BACKGROUND + RENDER LOOP
+   D. ISOMETRIC MICROCHIP DIE & PARALLEL ELECTRIC CIRCUIT BUS BACKGROUND
    ========================================================================== */
 const bgCanvas = document.getElementById('bgCanvas');
 const bgCtx = bgCanvas.getContext('2d');
-let circuitTraces = [];
-let circuitPulses = [];
-let chipNodes = [];
+let isoTraces = [];
+let isoPulses = [];
+let smdBlocks = [];
+let bgChipCenter = { x: 0, y: 0, s: 120 };
 let mouseX = -999, mouseY = -999;
+
+// Isometric projection helper (30-degree diamond chip perspective like PCB macro photography)
+function isoPt(u, v, cx, cy) {
+  return {
+    x: cx + (u - v) * 0.866,
+    y: cy + (u + v) * 0.5
+  };
+}
 
 function buildCircuitBoard() {
   const W = bgCanvas.width = window.innerWidth;
   const H = bgCanvas.height = window.innerHeight;
-  circuitTraces = [];
-  circuitPulses = [];
-  chipNodes = [];
+  isoTraces = [];
+  isoPulses = [];
+  smdBlocks = [];
 
-  const grid = Math.max(28, Math.min(44, Math.round(W / 38)));
-  const cols = Math.ceil(W / grid) + 2;
-  const rows = Math.ceil(H / grid) + 2;
-  const traceCount = Math.min(54, Math.max(24, Math.floor((W * H) / 36000)));
+  // Place the hero microchip subtly on the right-lower area so left/center text stays crisp
+  const cx = W * 0.72;
+  const cy = H * 0.56;
+  const half = Math.max(85, Math.min(155, Math.min(W, H) * 0.19));
+  bgChipCenter = { x: cx, y: cy, s: half };
 
-  // Generate orthogonal & 45-degree IC/PCB routing traces
-  for (let i = 0; i < traceCount; i++) {
-    let gx = Math.floor(Math.random() * cols);
-    let gy = Math.floor(Math.random() * rows);
-    const pts = [{ x: gx * grid, y: gy * grid }];
-    const segs = 3 + Math.floor(Math.random() * 5);
-    let dir = Math.floor(Math.random() * 4); // 0:R, 1:D, 2:L, 3:U
+  const pinsPerSide = 14;
+  const pinSpan = half * 1.62;
+  const step = pinSpan / (pinsPerSide - 1);
 
-    for (let s = 0; s < segs; s++) {
-      const len = 1 + Math.floor(Math.random() * 4);
-      const useDiag = Math.random() < 0.35;
-      if (useDiag) {
-        const dx = (Math.random() < 0.5 ? 1 : -1) * Math.min(2, len);
-        const dy = (Math.random() < 0.5 ? 1 : -1) * Math.abs(dx);
-        gx = Math.max(0, Math.min(cols, gx + dx));
-        gy = Math.max(0, Math.min(rows, gy + dy));
-      } else {
-        if (dir === 0) gx = Math.min(cols, gx + len);
-        else if (dir === 1) gy = Math.min(rows, gy + len);
-        else if (dir === 2) gx = Math.max(0, gx - len);
-        else gy = Math.max(0, gy - len);
-        dir = (dir + (Math.random() < 0.5 ? 1 : 3)) % 4;
+  // Build dense, structured parallel bus traces radiating from all 4 sides of the IC chip
+  const sides = [
+    { dirU: 1,  dirV: 0,  perpU: 0, perpV: 1 },  // +U edge (bottom-right)
+    { dirU: -1, dirV: 0,  perpU: 0, perpV: 1 },  // -U edge (top-left)
+    { dirU: 0,  dirV: 1,  perpU: 1, perpV: 0 },  // +V edge (bottom-left)
+    { dirU: 0,  dirV: -1, perpU: 1, perpV: 0 }   // -V edge (top-right)
+  ];
+
+  sides.forEach((side, sideIdx) => {
+    for (let i = 0; i < pinsPerSide; i++) {
+      const offset = -pinSpan * 0.5 + i * step;
+      const startU = side.dirU * (half + 8) + side.perpU * offset;
+      const startV = side.dirV * (half + 8) + side.perpV * offset;
+
+      // Fan-out straight, then 45°/90° jog, then long parallel bus run across screen
+      const spreadIdx = i - (pinsPerSide - 1) * 0.5;
+      const straight1 = 32 + Math.abs(spreadIdx) * 14 + (i % 3) * 10;
+      const jogSign = spreadIdx >= 0 ? 1 : -1;
+      const jogLen = 28 + Math.abs(spreadIdx) * 18;
+      const run2 = Math.max(W, H) * 0.72;
+
+      const u1 = startU + side.dirU * straight1;
+      const v1 = startV + side.dirV * straight1;
+      const u2 = u1 + side.perpU * jogSign * jogLen + side.dirU * (jogLen * 0.55);
+      const v2 = v1 + side.perpV * jogSign * jogLen + side.dirV * (jogLen * 0.55);
+      const u3 = u2 + side.dirU * run2;
+      const v3 = v2 + side.dirV * run2;
+
+      const pts = [
+        isoPt(startU, startV, cx, cy),
+        isoPt(u1, v1, cx, cy),
+        isoPt(u2, v2, cx, cy),
+        isoPt(u3, v3, cx, cy)
+      ];
+
+      const cumLen = [0];
+      let total = 0;
+      for (let k = 1; k < pts.length; k++) {
+        total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+        cumLen.push(total);
       }
-      const nx = gx * grid;
-      const ny = gy * grid;
-      const prev = pts[pts.length - 1];
-      if (nx !== prev.x || ny !== prev.y) pts.push({ x: nx, y: ny });
+
+      const traceObj = {
+        pts,
+        cumLen,
+        total,
+        width: (i % 4 === 0) ? 1.85 : 1.15,
+        alpha: 0.14 + (i % 3) * 0.045,
+        sideIdx
+      };
+      isoTraces.push(traceObj);
+
+      // Electric current pulse streaming along traces
+      if (i % 2 === 0 || Math.random() < 0.45) {
+        isoPulses.push({
+          trace: traceObj,
+          dist: Math.random() * total,
+          speed: 75 + Math.random() * 95,
+          tail: 52 + Math.random() * 58,
+          dir: (sideIdx % 2 === 0) ? 1 : (Math.random() < 0.7 ? 1 : -1)
+        });
+      }
     }
+  });
 
-    if (pts.length < 2) continue;
-
-    // Precompute cumulative segment lengths for smooth constant-speed current flow
-    const cumLen = [0];
-    let total = 0;
-    for (let k = 1; k < pts.length; k++) {
-      total += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
-      cumLen.push(total);
-    }
-    if (total < 40) continue;
-
-    const traceObj = {
-      pts,
-      cumLen,
-      total,
-      width: Math.random() < 0.25 ? 1.7 : 1.05,
-      alpha: 0.10 + Math.random() * 0.12
-    };
-    circuitTraces.push(traceObj);
-
-    // Spawn 1-2 electric current pulses per trace
-    const pCount = Math.random() < 0.45 ? 2 : 1;
-    for (let p = 0; p < pCount; p++) {
-      circuitPulses.push({
-        trace: traceObj,
-        dist: Math.random() * total,
-        speed: 45 + Math.random() * 85,
-        tail: 36 + Math.random() * 48,
-        dir: Math.random() < 0.5 ? 1 : -1
-      });
-    }
-  }
-
-  // Subtle dark IC die pads / SMD blocks in background
-  const padCount = Math.min(10, Math.max(4, Math.floor(W / 240)));
-  for (let i = 0; i < padCount; i++) {
-    const w = (1 + Math.floor(Math.random() * 2)) * grid;
-    const h = (1 + Math.floor(Math.random() * 2)) * grid;
-    chipNodes.push({
-      x: Math.floor(Math.random() * (cols - 2)) * grid,
-      y: Math.floor(Math.random() * (rows - 2)) * grid,
-      w,
-      h
+  // Add subtle isometric SMD components (capacitors/resistors) around the PCB
+  const smdCoords = [
+    [-half * 1.65, -half * 0.3], [-half * 1.95, half * 0.55],
+    [-half * 0.5, -half * 1.75], [half * 0.65, -half * 1.6],
+    [half * 1.7, -half * 0.5], [half * 1.55, half * 0.75],
+    [-half * 0.4, half * 1.65], [half * 0.5, half * 1.85],
+    [-half * 2.5, -half * 1.1], [-half * 2.3, half * 1.4]
+  ];
+  smdCoords.forEach(([u, v], idx) => {
+    smdBlocks.push({
+      u, v,
+      du: idx % 2 === 0 ? 22 : 14,
+      dv: idx % 2 === 0 ? 14 : 22
     });
-  }
+  });
 }
 
 function sampleTracePoint(trace, d) {
@@ -3296,6 +3321,107 @@ function sampleTracePoint(trace, d) {
     }
   }
   return pts[pts.length - 1];
+}
+
+function drawIsometricChipPackage(ctx, cx, cy, half, time) {
+  const topLift = 16;
+  const p0 = isoPt(-half, -half, cx, cy);
+  const p1 = isoPt(half, -half, cx, cy);
+  const p2 = isoPt(half, half, cx, cy);
+  const p3 = isoPt(-half, half, cx, cy);
+
+  ctx.save();
+  // Soft cyan underglow beneath the chip package
+  const glow = ctx.createRadialGradient(cx, cy, half * 0.2, cx, cy, half * 1.55);
+  glow.addColorStop(0, 'rgba(34, 230, 255, 0.22)');
+  glow.addColorStop(0.6, 'rgba(14, 165, 233, 0.08)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(cx, cy, half * 1.55, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Draw metallic IC pins around the 4 base edges
+  const pinsPerSide = 14;
+  const pinSpan = half * 1.62;
+  const step = pinSpan / (pinsPerSide - 1);
+  ctx.strokeStyle = 'rgba(148, 226, 255, 0.42)';
+  ctx.lineWidth = 2.2;
+  for (let i = 0; i < pinsPerSide; i++) {
+    const off = -pinSpan * 0.5 + i * step;
+    const pinPairs = [
+      [isoPt(half - 2, off, cx, cy), isoPt(half + 10, off, cx, cy)],
+      [isoPt(-half + 2, off, cx, cy), isoPt(-half - 10, off, cx, cy)],
+      [isoPt(off, half - 2, cx, cy), isoPt(off, half + 10, cx, cy)],
+      [isoPt(off, -half + 2, cx, cy), isoPt(off, -half - 10, cx, cy)]
+    ];
+    for (const [a, b] of pinPairs) {
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+  }
+
+  // 3D side walls of chip package
+  ctx.fillStyle = 'rgba(4, 15, 29, 0.94)';
+  ctx.beginPath();
+  ctx.moveTo(p3.x, p3.y - topLift);
+  ctx.lineTo(p2.x, p2.y - topLift);
+  ctx.lineTo(p2.x, p2.y + 4);
+  ctx.lineTo(p3.x, p3.y + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(3, 10, 22, 0.96)';
+  ctx.beginPath();
+  ctx.moveTo(p2.x, p2.y - topLift);
+  ctx.lineTo(p1.x, p1.y - topLift);
+  ctx.lineTo(p1.x, p1.y + 4);
+  ctx.lineTo(p2.x, p2.y + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Top metallic matte surface of the chip
+  const topGrad = ctx.createLinearGradient(p0.x, p0.y - topLift, p2.x, p2.y - topLift);
+  topGrad.addColorStop(0, '#0a1c33');
+  topGrad.addColorStop(0.5, '#061224');
+  topGrad.addColorStop(1, '#0c2440');
+
+  ctx.fillStyle = topGrad;
+  ctx.beginPath();
+  ctx.moveTo(p0.x, p0.y - topLift);
+  ctx.lineTo(p1.x, p1.y - topLift);
+  ctx.lineTo(p2.x, p2.y - topLift);
+  ctx.lineTo(p3.x, p3.y - topLift);
+  ctx.closePath();
+  ctx.fill();
+
+  // Luminous cyan bevel rim (like image_555e97.jpg)
+  const rimPulse = 0.65 + 0.25 * Math.sin(time * 2.2);
+  ctx.strokeStyle = `rgba(34, 230, 255, ${rimPulse})`;
+  ctx.lineWidth = 2.0;
+  ctx.shadowColor = '#22e6ff';
+  ctx.shadowBlur = 14;
+  ctx.stroke();
+
+  // Subtle inner die groove
+  const inner = half * 0.78;
+  const i0 = isoPt(-inner, -inner, cx, cy);
+  const i1 = isoPt(inner, -inner, cx, cy);
+  const i2 = isoPt(inner, inner, cx, cy);
+  const i3 = isoPt(-inner, inner, cx, cy);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(34, 230, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(i0.x, i0.y - topLift);
+  ctx.lineTo(i1.x, i1.y - topLift);
+  ctx.lineTo(i2.x, i2.y - topLift);
+  ctx.lineTo(i3.x, i3.y - topLift);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
 }
 
 buildCircuitBoard();
@@ -3318,44 +3444,54 @@ function loop(now) {
 
   bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
 
-  // 1. Draw subtle IC package silhouettes
-  bgCtx.save();
-  for (let i = 0; i < chipNodes.length; i++) {
-    const n = chipNodes[i];
-    bgCtx.fillStyle = 'rgba(4, 18, 36, 0.55)';
-    bgCtx.strokeStyle = 'rgba(34, 230, 255, 0.14)';
-    bgCtx.lineWidth = 1;
-    bgCtx.fillRect(n.x, n.y, n.w, n.h);
-    bgCtx.strokeRect(n.x, n.y, n.w, n.h);
-  }
-  bgCtx.restore();
-
-  // 2. Draw PCB/IC copper-cyan routing traces & via rings
-  for (let i = 0; i < circuitTraces.length; i++) {
-    const tr = circuitTraces[i];
+  // 1. Draw dense parallel PCB/IC bus traces radiating from the central microchip
+  for (let i = 0; i < isoTraces.length; i++) {
+    const tr = isoTraces[i];
     const pts = tr.pts;
     bgCtx.beginPath();
     bgCtx.moveTo(pts[0].x, pts[0].y);
     for (let k = 1; k < pts.length; k++) bgCtx.lineTo(pts[k].x, pts[k].y);
-    bgCtx.strokeStyle = `rgba(24, 200, 235, ${tr.alpha})`;
+    bgCtx.strokeStyle = `rgba(26, 204, 240, ${tr.alpha})`;
     bgCtx.lineWidth = tr.width;
     bgCtx.stroke();
 
-    // Via pads at start & end of each trace
-    for (const endPt of [pts[0], pts[pts.length - 1]]) {
-      const nearMouse = Math.hypot(endPt.x - mouseX, endPt.y - mouseY) < 160;
+    // Small glowing via pad at bend point
+    const bend = pts[2];
+    if (bend) {
       bgCtx.beginPath();
-      bgCtx.arc(endPt.x, endPt.y, nearMouse ? 3.4 : 2.3, 0, Math.PI * 2);
-      bgCtx.fillStyle = nearMouse ? 'rgba(34, 230, 255, 0.85)' : 'rgba(34, 230, 255, 0.28)';
+      bgCtx.arc(bend.x, bend.y, 2.0, 0, Math.PI * 2);
+      bgCtx.fillStyle = 'rgba(34, 230, 255, 0.34)';
       bgCtx.fill();
     }
   }
 
-  // 3. Draw luminous electric current pulses streaming along traces
+  // 2. Draw subtle isometric SMD blocks on the board
+  bgCtx.save();
+  for (let i = 0; i < smdBlocks.length; i++) {
+    const b = smdBlocks[i];
+    const q0 = isoPt(b.u, b.v, bgChipCenter.x, bgChipCenter.y);
+    const q1 = isoPt(b.u + b.du, b.v, bgChipCenter.x, bgChipCenter.y);
+    const q2 = isoPt(b.u + b.du, b.v + b.dv, bgChipCenter.x, bgChipCenter.y);
+    const q3 = isoPt(b.u, b.v + b.dv, bgChipCenter.x, bgChipCenter.y);
+    bgCtx.fillStyle = 'rgba(6, 22, 42, 0.85)';
+    bgCtx.strokeStyle = 'rgba(56, 215, 255, 0.28)';
+    bgCtx.lineWidth = 1;
+    bgCtx.beginPath();
+    bgCtx.moveTo(q0.x, q0.y);
+    bgCtx.lineTo(q1.x, q1.y);
+    bgCtx.lineTo(q2.x, q2.y);
+    bgCtx.lineTo(q3.x, q3.y);
+    bgCtx.closePath();
+    bgCtx.fill();
+    bgCtx.stroke();
+  }
+  bgCtx.restore();
+
+  // 3. Draw luminous electric current pulses streaming along the parallel bus traces
   bgCtx.save();
   bgCtx.lineCap = 'round';
-  for (let i = 0; i < circuitPulses.length; i++) {
-    const p = circuitPulses[i];
+  for (let i = 0; i < isoPulses.length; i++) {
+    const p = isoPulses[i];
     p.dist += p.speed * p.dir * dt;
     if (p.dist > p.trace.total + p.tail) p.dist = -p.tail;
     else if (p.dist < -p.tail) p.dist = p.trace.total + p.tail;
@@ -3364,13 +3500,13 @@ function loop(now) {
     const tailDist = Math.max(0, Math.min(p.trace.total, p.dist - p.dir * p.tail));
     if (Math.abs(headDist - tailDist) < 2) continue;
 
-    const steps = 6;
+    const steps = 7;
     const headPt = sampleTracePoint(p.trace, headDist);
     const tailPt = sampleTracePoint(p.trace, tailDist);
     const grad = bgCtx.createLinearGradient(tailPt.x, tailPt.y, headPt.x, headPt.y);
     grad.addColorStop(0, 'rgba(0, 229, 255, 0)');
-    grad.addColorStop(0.7, 'rgba(34, 230, 255, 0.55)');
-    grad.addColorStop(1, 'rgba(180, 250, 255, 0.95)');
+    grad.addColorStop(0.68, 'rgba(34, 230, 255, 0.62)');
+    grad.addColorStop(1, 'rgba(205, 252, 255, 0.96)');
 
     bgCtx.beginPath();
     for (let s = 0; s <= steps; s++) {
@@ -3380,18 +3516,28 @@ function loop(now) {
       else bgCtx.lineTo(pt.x, pt.y);
     }
     bgCtx.strokeStyle = grad;
-    bgCtx.lineWidth = p.trace.width + 1.1;
+    bgCtx.lineWidth = p.trace.width + 1.15;
     bgCtx.shadowColor = '#22e6ff';
-    bgCtx.shadowBlur = 10;
+    bgCtx.shadowBlur = 11;
     bgCtx.stroke();
 
-    // Bright electric spark head
     bgCtx.beginPath();
-    bgCtx.arc(headPt.x, headPt.y, 2.2, 0, Math.PI * 2);
-    bgCtx.fillStyle = '#d8fbff';
+    bgCtx.arc(headPt.x, headPt.y, 2.1, 0, Math.PI * 2);
+    bgCtx.fillStyle = '#e0fdff';
     bgCtx.fill();
   }
   bgCtx.restore();
+
+  // 4. Draw the 3D isometric microchip die centerpiece with glowing cyan bevel
+  drawIsometricChipPackage(bgCtx, bgChipCenter.x, bgChipCenter.y, bgChipCenter.s, now * 0.001);
+
+  // 5. Soft left-side dark readability vignette so slide content pops cleanly
+  const vig = bgCtx.createLinearGradient(0, 0, bgCanvas.width, 0);
+  vig.addColorStop(0, 'rgba(2, 6, 14, 0.58)');
+  vig.addColorStop(0.45, 'rgba(2, 6, 14, 0.25)');
+  vig.addColorStop(1, 'rgba(2, 6, 14, 0.12)');
+  bgCtx.fillStyle = vig;
+  bgCtx.fillRect(0, 0, bgCanvas.width, bgCanvas.height);
 
   requestAnimationFrame(loop);
 }
@@ -3439,6 +3585,8 @@ function isNameMatchingCurrentSlide(name) {
 }
 
 function updateProjectorUI() {
+  const cb = document.getElementById('projectorModeCheckbox');
+  if (cb) cb.checked = isProjectorMode;
   const drwBtn = document.getElementById('drawerProjectorBtn');
   if (drwBtn) {
     drwBtn.classList.toggle('on', isProjectorMode);
@@ -3446,27 +3594,19 @@ function updateProjectorUI() {
   }
   const barEl = document.getElementById('barUserName');
   if (barEl) {
-    barEl.textContent = isProjectorMode ? '🖥️ Máy chiếu' : myPresenterName;
+    barEl.textContent = isProjectorMode ? `${myPresenterName} (🖥️ Chiếu)` : myPresenterName;
   }
   refreshRemoteCursorsForSlide();
 }
 
-function pickProjectorMode() {
-  isProjectorMode = true;
-  const inp = document.getElementById('presenterNameInput');
-  inp.value = 'Máy trình chiếu';
-  myPresenterName = 'Máy trình chiếu';
-  document.querySelectorAll('.quick-spk-btn').forEach(b => {
-    b.classList.toggle('selected', b.id === 'projectorQuickBtn');
-  });
-  try { sessionStorage.setItem('dtmf-projector-mode', '1'); } catch {}
+function setProjectorMode(val) {
+  isProjectorMode = !!val;
+  try { sessionStorage.setItem('dtmf-projector-mode', isProjectorMode ? '1' : '0'); } catch {}
   updateProjectorUI();
 }
 
 function toggleProjectorMode() {
-  isProjectorMode = !isProjectorMode;
-  try { sessionStorage.setItem('dtmf-projector-mode', isProjectorMode ? '1' : '0'); } catch {}
-  updateProjectorUI();
+  setProjectorMode(!isProjectorMode);
 }
 
 function refreshRemoteCursorsForSlide() {
@@ -3641,8 +3781,6 @@ function setPresenterIdentity(name, room, shouldConnect = true) {
 }
 
 function pickQuickName(name) {
-  isProjectorMode = false;
-  try { sessionStorage.setItem('dtmf-projector-mode', '0'); } catch {}
   const inp = document.getElementById('presenterNameInput');
   inp.value = name;
   myPresenterName = name;
@@ -3669,7 +3807,11 @@ function confirmPresenterName(e) {
     const room = (inpRoom && inpRoom.value ? inpRoom.value : roomCode) || 'DTMF-G3';
     const prevRoom = roomCode;
     const nextRoom = room.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '') || 'DTMF-G3';
+    const cb = document.getElementById('projectorModeCheckbox');
+    if (cb) isProjectorMode = !!cb.checked;
+    try { sessionStorage.setItem('dtmf-projector-mode', isProjectorMode ? '1' : '0'); } catch {}
     setPresenterIdentity(name, nextRoom, nextRoom !== prevRoom || mqttSockets.length === 0);
+    updateProjectorUI();
     broadcastEvent({ type: 'hello', index: currentSlide, bonus: bonusEnabled });
   } catch (err) {
     console.warn('Sync init warning:', err);
