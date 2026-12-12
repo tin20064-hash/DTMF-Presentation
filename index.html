@@ -174,10 +174,10 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
   max-width: calc(1540px - 2 * clamp(20px, 3.2vw, 48px));
 }
 .slide-ghost.recede-next {
-  animation: ghostRecedeBack 0.86s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostRecedeBack 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .slide-ghost.recede-prev {
-  animation: ghostAdvanceOut 0.80s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: ghostAdvanceOut 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 @keyframes ghostRecedeBack {
   0% {
@@ -218,7 +218,7 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
   }
 }
 .morph-bloom {
-  animation: softBloomIn 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: softBloomIn 1.25s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* ==========================================================================
@@ -1348,7 +1348,6 @@ body.fullscreen .deck-wrap { max-width: 100vw; }
       <div class="chip3d-shell" data-no-nav="true" data-morph="c4">
         <div class="chip3d-top">
           <span>3D SILICON STACK · TSMC 180nm (M1–M6)</span>
-          <span>TÁCH LỚP LÊN XUỐNG</span>
         </div>
         <div class="chip3d-stage" id="hero3dStage">
           <canvas id="hero3dCanvas"></canvas>
@@ -2320,7 +2319,7 @@ function spawnOutgoingGhost(oldSlide, direction) {
   ghost.classList.add('slide-ghost', direction === 'prev' ? 'recede-prev' : 'recede-next');
   document.getElementById('deckWrap').appendChild(ghost);
 
-  setTimeout(() => ghost.remove(), 880);
+  setTimeout(() => ghost.remove(), 1380);
 }
 
 function runPowerPointMorph(firstRects, nextSlideEl) {
@@ -2349,7 +2348,7 @@ function runPowerPointMorph(firstRects, nextSlideEl) {
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        el.style.transition = 'transform 0.88s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease';
+        el.style.transition = 'transform 1.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.95s ease';
         el.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
         el.style.opacity = '1';
         setTimeout(() => {
@@ -2357,7 +2356,7 @@ function runPowerPointMorph(firstRects, nextSlideEl) {
           el.style.transform = '';
           el.style.transformOrigin = '';
           el.style.opacity = '';
-        }, 930);
+        }, 1400);
       });
     });
   });
