@@ -2653,7 +2653,7 @@ document.getElementById('flowSteps').innerHTML = flowStages.map((s, i) => `
     <strong>${s.name}</strong>
   </button>
 `).join('');
-selectFlowStage(0);
+selectFlowStage(0, false);
 
 /* ==========================================================================
    C. INTERACTIVE 3D EXPLODED SILICON CHIP ENGINE ("TÁCH LỚP LÊN XUỐNG")
@@ -3158,6 +3158,8 @@ let pingTimers = [];
 let reconnectTimers = [];
 const clientId = 'dtmf_' + Math.random().toString(36).slice(2, 10);
 let lastAppliedTs = 0;
+const seenEventIds = new Set();
+let eventCounter = 0;
 let lastPointerSentTs = 0;
 let lastSentCx = -9999;
 let lastSentCy = -9999;
@@ -3386,9 +3388,6 @@ function broadcastEvent(payload) {
     }
   });
 }
-
-const seenEventIds = new Set();
-let eventCounter = 0;
 
 function handleIncomingSync(raw) {
   let data;
