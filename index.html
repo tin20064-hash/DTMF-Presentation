@@ -2636,12 +2636,13 @@ streamOut dtmf_chip_final.gds -mapFile gds2.map`
   }
 ];
 
-function selectFlowStage(idx) {
+function selectFlowStage(idx, shouldBroadcast = true) {
   document.getElementById('flowStageBadge').textContent = `STAGE 0${idx + 1} / 07`;
   document.getElementById('flowStageTitle').textContent = `${flowStages[idx].code} — ${flowStages[idx].name}`;
   document.getElementById('flowStageDesc').textContent = flowStages[idx].desc;
   document.getElementById('flowStageCode').textContent = flowStages[idx].tcl;
   document.querySelectorAll('.flow-node').forEach((n, i) => n.classList.toggle('active', i === idx));
+  if (shouldBroadcast) broadcastEvent({ type: 'flow_stage', idx });
 }
 
 document.getElementById('flowSteps').innerHTML = flowStages.map((s, i) => `
@@ -2710,7 +2711,10 @@ class ExplodedChip3D {
     });
     this.canvas.addEventListener('pointerup', e => {
       e.stopPropagation();
-      this.dragging = false;
+      if (this.dragging) {
+        this.dragging = false;
+        this.syncOut();
+      }
     });
   }
 
@@ -2730,16 +2734,62 @@ class ExplodedChip3D {
     }
   }
 
+  syncOut() {
+    broadcastEvent({
+      type: 'chip3d',
+      which: this.isLab ? 'lab' : 'hero',
+      state: {
+        autoExplode: this.autoExplode,
+        pulseOn: this.pulseOn,
+        explode: this.explode,
+        preset: this.preset,
+        yaw: +this.yaw.toFixed(3),
+        pitch: +this.pitch.toFixed(3)
+      }
+    });
+  }
+
+  applySyncState(st) {
+    if (!st) return;
+    if (typeof st.autoExplode === 'boolean') {
+      this.autoExplode = st.autoExplode;
+      const btn = document.getElementById(this.isLab ? 'labAnimBtn' : 'heroAnimBtn');
+      if (btn) btn.classList.toggle('on', this.autoExplode);
+    }
+    if (typeof st.pulseOn === 'boolean') {
+      this.pulseOn = st.pulseOn;
+      const btn = document.getElementById(this.isLab ? 'labPulseBtn' : 'heroPulseBtn');
+      if (btn) btn.classList.toggle('on', this.pulseOn);
+    }
+    if (typeof st.explode === 'number') {
+      this.explode = st.explode;
+      const slider = document.querySelector(this.isLab ? '#labRange' : '#hero3dStage ~ .chip3d-controls input[type="range"]');
+      if (slider) slider.value = Math.round(this.explode * 100);
+    }
+    if (st.preset) {
+      this.preset = st.preset;
+      if (this.hoverEl) {
+        this.hoverEl.textContent = st.preset === 'density'
+          ? 'Chế độ Density: Die thu gọn 736 × 736 µm (-23.6% diện tích), mật độ 81.4%'
+          : 'Chế độ Speed: Xung nhịp 3.40 ns (294.1 MHz), cây Clock H-Tree tối ưu';
+      }
+    }
+    if (typeof st.yaw === 'number') this.yaw = st.yaw;
+    if (typeof st.pitch === 'number') this.pitch = st.pitch;
+  }
+
   toggleAuto() {
     this.autoExplode = !this.autoExplode;
     const btn = document.getElementById(this.isLab ? 'labAnimBtn' : 'heroAnimBtn');
     if (btn) btn.classList.toggle('on', this.autoExplode);
+    this.syncOut();
   }
 
   togglePulse() {
     this.pulseOn = !this.pulseOn;
     const btn = document.getElementById(this.isLab ? 'labPulseBtn' : 'heroPulseBtn');
     if (btn) btn.classList.toggle('on', this.pulseOn);
+    this.syncOut();
   }
 
   setExplode(val) {
@@ -2747,6 +2797,7 @@ class ExplodedChip3D {
     const btn = document.getElementById(this.isLab ? 'labAnimBtn' : 'heroAnimBtn');
     if (btn) btn.classList.remove('on');
     this.explode = Number(val) / 100;
+    this.syncOut();
   }
 
   setPreset(p) {
@@ -2756,6 +2807,7 @@ class ExplodedChip3D {
         ? 'Chế độ Density: Die thu gọn 736 × 736 µm (-23.6% diện tích), mật độ 81.4%'
         : 'Chế độ Speed: Xung nhịp 3.40 ns (294.1 MHz), cây Clock H-Tree tối ưu';
     }
+    this.syncOut();
   }
 
   project(x, y, z, cx, cy, scale) {
@@ -3011,7 +3063,7 @@ document.getElementById('layerLegendList').innerHTML = chipLayersData.map(l => `
   </div>
 `).join('');
 
-function selectChipLayer(zOrder) {
+function selectChipLayer(zOrder, shouldBroadcast = true) {
   const same = chipLab.selectedLayer === zOrder;
   chipLab.selectedLayer = same ? -1 : zOrder;
   document.querySelectorAll('.layer-item').forEach(el => {
@@ -3022,6 +3074,7 @@ function selectChipLayer(zOrder) {
   if (!same && info) {
     document.getElementById('lab3dHover').textContent = info.detail;
   }
+  if (shouldBroadcast) broadcastEvent({ type: 'chip_layer', zOrder });
 }
 
 /* ==========================================================================
@@ -3297,8 +3350,10 @@ function copyRoomInfo() {
 }
 
 function broadcastEvent(payload) {
+  eventCounter += 1;
   const msg = JSON.stringify({
     ...payload,
+    evtId: payload.type === 'pointer' ? undefined : `${clientId}_${eventCounter}`,
     senderId: clientId,
     senderName: getDisplayName(),
     ts: Date.now()
@@ -3319,6 +3374,9 @@ function broadcastEvent(payload) {
   });
 }
 
+const seenEventIds = new Set();
+let eventCounter = 0;
+
 function handleIncomingSync(raw) {
   let data;
   try { data = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return; }
@@ -3333,11 +3391,17 @@ function handleIncomingSync(raw) {
     return;
   }
 
-  if (data.ts && data.ts <= lastAppliedTs) return;
-  if (data.ts) lastAppliedTs = data.ts;
+  // Deduplicate by unique eventId (immune to clock skew between different laptops!)
+  if (data.evtId) {
+    if (seenEventIds.has(data.evtId)) return;
+    seenEventIds.add(data.evtId);
+    if (seenEventIds.size > 300) {
+      const firstKey = seenEventIds.values().next().value;
+      seenEventIds.delete(firstKey);
+    }
+  }
 
   if (data.type === 'hello') {
-    // Another screen just joined; if we are past slide 0, share current slide state
     if (currentSlide > 0 || !bonusEnabled) {
       broadcastEvent({ type: 'slide', index: currentSlide, bonus: bonusEnabled });
     }
@@ -3356,6 +3420,23 @@ function handleIncomingSync(raw) {
       currentSlide = data.index;
       updateUI(dir, true, false);
     }
+    return;
+  }
+
+  if (data.type === 'flow_stage') {
+    selectFlowStage(data.idx, false);
+    return;
+  }
+
+  if (data.type === 'chip_layer') {
+    selectChipLayer(data.zOrder, false);
+    return;
+  }
+
+  if (data.type === 'chip3d') {
+    const target = data.which === 'lab' ? chipLab : chipHero;
+    if (target) target.applySyncState(data.state);
+    return;
   }
 }
 
