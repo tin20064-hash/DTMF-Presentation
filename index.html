@@ -5499,7 +5499,7 @@ updateUI = function(direction = 'next', animateMorph = true, shouldBroadcast = t
 
 
 /* ==========================================================================
-   F. SUPERVISOR ROLE ("quanglagay"), LIVE ACTIVITY MONITOR & KICK CONTROL
+   F. SUPERVISOR ROLE ("coquyenxinhdep"), LIVE ACTIVITY MONITOR & KICK CONTROL
    ========================================================================== */
 let isSupervisor = false;
 let isKickedOut = false;
@@ -5520,7 +5520,7 @@ function loginAsSupervisor() {
   const passInp = document.getElementById('supervisorPassInput');
   const errEl = document.getElementById('supErrText');
   const pwd = (passInp ? passInp.value : '').trim();
-  if (pwd !== 'quanglagay') {
+  if (pwd !== 'coquyenxinhdep') {
     if (errEl) errEl.classList.add('show');
     if (passInp) { passInp.focus(); passInp.select(); }
     return;
